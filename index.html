@@ -114,7 +114,7 @@
     <!-- SCRIPT APLIKASI -->
     <script>
         // 🔑 KUNCI SUPABASE ANDA
-        const SUPABASE_URL = 'https://uxhdxzontuwpjmvvtxbw.supabase.co';
+        const SUPABASE_URL = 'https://uxhdxzontuwpjmvwtxbw.supabase.co';
         const SUPABASE_ANON_KEY = 'sb_publishable_mHjpSMAjDJ8vXIypqBqcYQ_KlWjvDTJ'; // Ganti dengan Publishable key lengkap Anda
 
         const { createClient } = supabase;
@@ -197,9 +197,24 @@
         // --- POS / CASHIER FUNCTIONS ---
         async function loadProductsForPOS() {
             const grid = document.getElementById('posProductGrid');
-            const { data } = await _supabase.from('products').select('*').eq('is_active', true);
+            grid.innerHTML = `<p class="text-gray-400 text-sm col-span-full text-center py-6">Memuat produk...</p>`;
+
+            const { data, error } = await _supabase
+                .from('products')
+                .select('*')
+                .eq('is_active', true);
+
+            if (error) {
+                grid.innerHTML = `<p class="text-red-500 text-sm col-span-full text-center py-6">Gagal memuat produk: ${error.message}</p>`;
+                return;
+            }
+
             productsList = data || [];
-            if (productsList.length === 0) { grid.innerHTML = `<p class="text-gray-400 text-sm col-span-full text-center py-6">Belum ada menu produk. Tambahkan lewat Backoffice!</p>`; return; }
+            if (productsList.length === 0) {
+                grid.innerHTML = `<p class="text-gray-400 text-sm col-span-full text-center py-6">Belum ada menu produk aktif. Tambahkan lewat Backoffice!</p>`;
+                return;
+            }
+
             grid.innerHTML = '';
             productsList.forEach(prod => {
                 grid.innerHTML += `
