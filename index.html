@@ -6,6 +6,26 @@
     <title>POS UMKM Merdeka</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <style>
+        @media print {
+            header, #backofficeView, #posShiftBar, #posVisitCard, #posCatalogCard, #pendingBillsCard, .no-print {
+                display: none !important;
+            }
+            body {
+                background: #ffffff !important;
+            }
+            #cashierView {
+                display: block !important;
+                max-width: 100% !important;
+                padding: 0 !important;
+            }
+            #receiptModal {
+                position: static !important;
+                background: transparent !important;
+                display: block !important;
+            }
+        }
+    </style>
 </head>
 <body class="bg-gray-100 font-sans antialiased">
 
@@ -19,79 +39,114 @@
         </div>
     </header>
 
-    <main id="cashierView" class="max-w-7xl mx-auto p-4 grid grid-cols-1 lg:grid-cols-3 gap-4">
-        <div class="lg:col-span-2 flex flex-col gap-4">
-            <div class="bg-white p-4 rounded-xl shadow-sm">
-                <div class="flex justify-between items-center mb-2">
-                    <h2 class="font-bold text-gray-800 text-sm">1. Pilih Jenis Tamu / Visit</h2>
-                    <span id="activeVisitBadge" class="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700">-</span>
+    <main id="cashierView" class="max-w-7xl mx-auto p-4 space-y-4">
+        <!-- BAR STATUS SHIFT KASIR -->
+        <div id="posShiftBar" class="bg-white p-3.5 rounded-xl shadow-sm flex flex-wrap justify-between items-center gap-3 border-l-4 border-indigo-600">
+            <div class="space-y-0.5">
+                <div class="flex items-center gap-2">
+                    <span class="text-xs font-bold uppercase tracking-wide text-gray-500">Status Shift:</span>
+                    <span id="shiftStatusBadge" class="px-2 py-0.5 rounded text-xs font-bold bg-gray-100 text-gray-600">Memeriksa...</span>
                 </div>
-                <div id="posVisitButtons" class="flex flex-wrap gap-2">
-                    <span class="text-xs text-gray-400">Memuat daftar visit...</span>
-                </div>
+                <p id="shiftSummaryLine" class="text-xs text-gray-600">Memuat informasi kas awal shift...</p>
             </div>
-
-            <div class="bg-white p-4 rounded-xl shadow-sm">
-                <div class="flex justify-between items-center mb-2">
-                    <h2 class="font-bold text-gray-800 text-base">2. Katalog Menu</h2>
-                    <span id="posMenuCount" class="text-xs text-gray-500">0 menu</span>
-                </div>
-                <div id="posProductGrid" class="grid grid-cols-2 sm:grid-cols-3 gap-3 max-h-[65vh] overflow-y-auto p-1">
-                    <p class="text-gray-400 text-sm col-span-full text-center py-6">Memuat produk...</p>
-                </div>
+            <div class="flex flex-wrap gap-2">
+                <button onclick="openStartShiftModal()" id="btnOpenShift" class="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-lg hidden">Buka Shift Baru</button>
+                <button onclick="openCloseShiftModal()" id="btnCloseShift" class="px-3 py-1.5 bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold rounded-lg hidden">Tutup Shift & Rekonsiliasi Kas</button>
             </div>
         </div>
 
-        <div class="bg-white rounded-xl shadow-sm p-4 flex flex-col justify-between">
-            <div>
-                <div class="flex justify-between items-center pb-3 border-b gap-2">
-                    <h3 class="font-bold text-gray-800 text-base">Pesanan Aktif</h3>
-                    <input type="text" id="customerName" placeholder="Nama / Meja / No. Order" class="border rounded px-2 py-1 text-xs w-36">
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+            <div class="lg:col-span-2 flex flex-col gap-4">
+                <div id="posVisitCard" class="bg-white p-4 rounded-xl shadow-sm">
+                    <div class="flex justify-between items-center mb-2">
+                        <h2 class="font-bold text-gray-800 text-sm">1. Pilih Jenis Tamu / Visit</h2>
+                        <span id="activeVisitBadge" class="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700">-</span>
+                    </div>
+                    <div id="posVisitButtons" class="flex flex-wrap gap-2">
+                        <span class="text-xs text-gray-400">Memuat daftar visit...</span>
+                    </div>
                 </div>
-                <div id="cartItemsList" class="divide-y max-h-48 overflow-y-auto my-3 text-sm">
-                    <p class="text-gray-400 text-center py-4">Keranjang masih kosong</p>
+
+                <div id="posCatalogCard" class="bg-white p-4 rounded-xl shadow-sm space-y-3">
+                    <div class="flex flex-wrap justify-between items-center gap-2">
+                        <h2 class="font-bold text-gray-800 text-base">2. Katalog Menu</h2>
+                        <span id="posMenuCount" class="text-xs text-gray-500">0 menu</span>
+                    </div>
+
+                    <div id="posCategoryButtons" class="flex flex-wrap gap-1.5"></div>
+
+                    <div id="posProductGrid" class="grid grid-cols-2 sm:grid-cols-3 gap-3 max-h-[55vh] overflow-y-auto p-1">
+                        <p class="text-gray-400 text-sm col-span-full text-center py-6">Memuat produk...</p>
+                    </div>
+                </div>
+
+                <!-- PENDING BILLS / PESANAN TERSIMPAN -->
+                <div id="pendingBillsCard" class="bg-white p-4 rounded-xl shadow-sm space-y-3">
+                    <div class="flex justify-between items-center border-b pb-2">
+                        <h3 class="font-bold text-gray-800 text-sm">Pending Bills (Meja / Pesanan Aktif)</h3>
+                        <button onclick="loadPendingBills()" class="text-xs text-indigo-600 hover:text-indigo-800 font-semibold">Refresh</button>
+                    </div>
+                    <div id="pendingBillsList" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+                        <p class="text-gray-400 col-span-full text-center py-3">Memuat pending bills...</p>
+                    </div>
                 </div>
             </div>
 
-            <div class="border-t pt-3 space-y-2.5">
+            <div class="bg-white rounded-xl shadow-sm p-4 flex flex-col justify-between">
                 <div>
-                    <label for="posPaymentMethod" class="block text-xs font-medium text-gray-600 mb-1">Metode Pembayaran</label>
-                    <select id="posPaymentMethod" onchange="onPaymentMethodChange()" class="w-full border rounded-lg px-2.5 py-1.5 text-sm bg-white">
-                        <option value="Tunai">Tunai</option>
-                    </select>
-                </div>
-
-                <div class="bg-amber-50/70 border border-amber-200/80 p-2.5 rounded-lg space-y-1.5">
-                    <div class="flex justify-between items-center text-xs">
-                        <label for="posFeePercent" class="text-gray-700 font-medium">Potongan / MDR (%)</label>
-                        <input type="number" step="0.1" min="0" max="100" id="posFeePercent" oninput="onFeePercentInput()" value="0" class="border rounded px-2 py-1 text-xs w-24 text-right bg-white">
+                    <div class="flex justify-between items-center pb-3 border-b gap-2">
+                        <h3 class="font-bold text-gray-800 text-base">Pesanan Aktif</h3>
+                        <input type="text" id="customerName" placeholder="Nama / Meja / No. Order" class="border rounded px-2 py-1 text-xs w-36">
                     </div>
-                    <div class="flex justify-between items-center text-xs">
-                        <label for="posFeeAmount" class="text-gray-700 font-medium">Nominal Potongan (Rp)</label>
-                        <input type="number" step="1" min="0" id="posFeeAmount" oninput="onFeeAmountInput()" value="0" class="border rounded px-2 py-1 text-xs w-28 text-right bg-white">
-                    </div>
-                    <div class="flex justify-between items-center text-xs font-semibold pt-0.5 border-t border-amber-200/70">
-                        <span class="text-gray-600">Est. Terima Bersih</span>
-                        <span id="posNetEstimate" class="text-emerald-700">Rp 0</span>
+                    <div id="cartItemsList" class="divide-y max-h-52 overflow-y-auto my-3 text-sm">
+                        <p class="text-gray-400 text-center py-4">Keranjang masih kosong</p>
                     </div>
                 </div>
 
-                <div id="cashPaymentBox" class="space-y-1.5 bg-gray-50 p-2.5 rounded-lg">
-                    <div class="flex justify-between items-center text-xs">
-                        <label for="cashReceived" class="text-gray-600 font-medium">Uang Diterima (Rp)</label>
-                        <input type="number" id="cashReceived" oninput="calculateChange()" placeholder="0" class="border rounded px-2 py-1 text-xs w-32 text-right bg-white">
+                <div class="border-t pt-3 space-y-2.5">
+                    <div>
+                        <label for="posPaymentMethod" class="block text-xs font-medium text-gray-600 mb-1">Metode Pembayaran</label>
+                        <select id="posPaymentMethod" onchange="onPaymentMethodChange()" class="w-full border rounded-lg px-2.5 py-1.5 text-sm bg-white">
+                            <option value="Tunai">Tunai</option>
+                        </select>
                     </div>
-                    <div class="flex justify-between items-center text-xs font-semibold">
-                        <span class="text-gray-600">Kembalian</span>
-                        <span id="cashChangeText" class="text-emerald-600">Rp 0</span>
-                    </div>
-                </div>
 
-                <div class="flex justify-between text-sm font-bold text-gray-900 pt-1">
-                    <span>Total Tagihan</span>
-                    <span id="cartGrandTotal" class="text-indigo-600">Rp 0</span>
+                    <div class="bg-amber-50/70 border border-amber-200/80 p-2.5 rounded-lg space-y-1.5">
+                        <div class="flex justify-between items-center text-xs">
+                            <label for="posFeePercent" class="text-gray-700 font-medium">Potongan / MDR (%)</label>
+                            <input type="number" step="0.1" min="0" max="100" id="posFeePercent" oninput="onFeePercentInput()" value="0" class="border rounded px-2 py-1 text-xs w-24 text-right bg-white">
+                        </div>
+                        <div class="flex justify-between items-center text-xs">
+                            <label for="posFeeAmount" class="text-gray-700 font-medium">Nominal Potongan (Rp)</label>
+                            <input type="number" step="1" min="0" id="posFeeAmount" oninput="onFeeAmountInput()" value="0" class="border rounded px-2 py-1 text-xs w-28 text-right bg-white">
+                        </div>
+                        <div class="flex justify-between items-center text-xs font-semibold pt-0.5 border-t border-amber-200/70">
+                            <span class="text-gray-600">Est. Terima Bersih</span>
+                            <span id="posNetEstimate" class="text-emerald-700">Rp 0</span>
+                        </div>
+                    </div>
+
+                    <div id="cashPaymentBox" class="space-y-1.5 bg-gray-50 p-2.5 rounded-lg">
+                        <div class="flex justify-between items-center text-xs">
+                            <label for="cashReceived" class="text-gray-600 font-medium">Uang Diterima (Rp)</label>
+                            <input type="number" id="cashReceived" oninput="calculateChange()" placeholder="0" class="border rounded px-2 py-1 text-xs w-32 text-right bg-white">
+                        </div>
+                        <div class="flex justify-between items-center text-xs font-semibold">
+                            <span class="text-gray-600">Kembalian</span>
+                            <span id="cashChangeText" class="text-emerald-600">Rp 0</span>
+                        </div>
+                    </div>
+
+                    <div class="flex justify-between text-sm font-bold text-gray-900 pt-1">
+                        <span>Total Tagihan</span>
+                        <span id="cartGrandTotal" class="text-indigo-600">Rp 0</span>
+                    </div>
+                    <div class="grid grid-cols-2 gap-2">
+                        <button onclick="savePendingBill()" class="py-2 bg-amber-500 hover:bg-amber-600 text-white font-semibold rounded-lg text-xs">Simpan Pending</button>
+                        <button onclick="clearCart()" class="py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 font-semibold rounded-lg text-xs">Kosongkan</button>
+                    </div>
+                    <button onclick="processPayment()" class="w-full py-3 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded-lg text-sm shadow-sm">Proses Pembayaran</button>
                 </div>
-                <button onclick="processPayment()" class="w-full py-3 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded-lg text-sm shadow-sm">Proses Pembayaran</button>
             </div>
         </div>
     </main>
@@ -110,6 +165,7 @@
             <button onclick="switchBoTab('visits')" id="boTabVisits" class="px-3.5 py-2 rounded-lg text-xs font-semibold bg-gray-100 text-gray-700 hover:bg-gray-200">Visit & Harga Menu</button>
             <button onclick="switchBoTab('payments')" id="boTabPayments" class="px-3.5 py-2 rounded-lg text-xs font-semibold bg-gray-100 text-gray-700 hover:bg-gray-200">Metode Pembayaran</button>
             <button onclick="switchBoTab('reports')" id="boTabReports" class="px-3.5 py-2 rounded-lg text-xs font-semibold bg-gray-100 text-gray-700 hover:bg-gray-200">Dashboard & Laporan</button>
+            <button onclick="switchBoTab('shifts')" id="boTabShifts" class="px-3.5 py-2 rounded-lg text-xs font-semibold bg-gray-100 text-gray-700 hover:bg-gray-200">Riwayat Shift & Kas</button>
         </div>
 
         <section id="boSectionCatalog" class="grid grid-cols-1 md:grid-cols-3 gap-6">
@@ -290,7 +346,27 @@
             </div>
 
             <div class="bg-white p-5 rounded-xl shadow-sm">
-                <h3 class="font-bold text-gray-800 text-sm border-b pb-2 mb-3">Catat Pengeluaran Operasional</h3>
+                <h3 class="font-bold text-gray-800 text-sm border-b pb-2 mb-3">Ringkasan Penjualan per Visit</h3>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left text-sm text-gray-600">
+                        <thead class="bg-gray-50 border-b text-gray-700 font-semibold">
+                            <tr>
+                                <th class="p-2.5">Visit</th>
+                                <th class="p-2.5 text-center">Jumlah Order</th>
+                                <th class="p-2.5">Gross Sales</th>
+                                <th class="p-2.5">Potongan / Fee</th>
+                                <th class="p-2.5">Dana Bersih (Net)</th>
+                            </tr>
+                        </thead>
+                        <tbody id="reportVisitBreakdownBody" class="divide-y">
+                            <tr><td colspan="5" class="p-4 text-center text-gray-400">Memuat ringkasan per visit...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div class="bg-white p-5 rounded-xl shadow-sm">
+                <h3 class="font-bold text-gray-800 text-sm border-b pb-2 mb-3">Catat Pengeluaran Operasional (Dari Laci Kasir)</h3>
                 <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     <input type="text" id="expenseNotes" placeholder="Keterangan (contoh: Beli Gas / Kemasan)" class="border rounded-lg px-3 py-2 text-sm">
                     <input type="number" id="expenseAmount" placeholder="Nominal (Rp)" class="border rounded-lg px-3 py-2 text-sm">
@@ -319,7 +395,101 @@
                 </div>
             </div>
         </section>
+
+        <!-- SUB-TAB 5: RIWAYAT SHIFT & REKONSILIASI KAS -->
+        <section id="boSectionShifts" class="space-y-5 hidden">
+            <div class="bg-white p-5 rounded-xl shadow-sm">
+                <h3 class="font-bold text-gray-800 text-sm border-b pb-2 mb-3">Riwayat Buka / Tutup Shift & Rekonsiliasi Laci Kasir</h3>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left text-sm text-gray-600">
+                        <thead class="bg-gray-50 border-b text-gray-700 font-semibold">
+                            <tr>
+                                <th class="p-2.5">Kasir</th>
+                                <th class="p-2.5">Waktu Buka</th>
+                                <th class="p-2.5">Modal Awal</th>
+                                <th class="p-2.5">Jual Tunai</th>
+                                <th class="p-2.5">Pengeluaran</th>
+                                <th class="p-2.5">Ekspektasi Kas</th>
+                                <th class="p-2.5">Kas Fisik</th>
+                                <th class="p-2.5">Selisih</th>
+                                <th class="p-2.5">Status</th>
+                            </tr>
+                        </thead>
+                        <tbody id="shiftsHistoryTableBody" class="divide-y">
+                            <tr><td colspan="9" class="p-4 text-center text-gray-400">Memuat riwayat shift...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
     </main>
+
+    <!-- MODAL BUKA SHIFT BARU -->
+    <div id="startShiftModal" class="fixed inset-0 bg-black/50 hidden items-center justify-center p-4 z-50">
+        <div class="bg-white rounded-xl shadow-lg max-w-sm w-full p-5 space-y-3 text-sm">
+            <h3 class="font-bold text-gray-900 text-base border-b pb-2">Buka Shift Kasir Baru</h3>
+            <div>
+                <label for="startShiftCashierName" class="block text-xs font-medium text-gray-600 mb-1">Nama Kasir</label>
+                <input type="text" id="startShiftCashierName" value="Kasir 1" class="w-full border rounded-lg px-3 py-2 text-sm">
+            </div>
+            <div>
+                <label for="startShiftOpeningCash" class="block text-xs font-medium text-gray-600 mb-1">Modal Awal Laci Kasir (Rp)</label>
+                <input type="number" id="startShiftOpeningCash" value="0" min="0" class="w-full border rounded-lg px-3 py-2 text-sm">
+            </div>
+            <div class="flex gap-2 pt-2 border-t">
+                <button onclick="confirmStartShift()" class="flex-1 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded-lg text-xs">Mulai Shift</button>
+                <button onclick="closeStartShiftModal()" class="flex-1 py-2 bg-gray-100 hover:bg-gray-200 text-gray-800 font-semibold rounded-lg text-xs">Batal</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL TUTUP SHIFT & REKONSILIASI KAS -->
+    <div id="closeShiftModal" class="fixed inset-0 bg-black/50 hidden items-center justify-center p-4 z-50">
+        <div class="bg-white rounded-xl shadow-lg max-w-md w-full p-5 space-y-3 text-sm">
+            <h3 class="font-bold text-gray-900 text-base border-b pb-2">Tutup Shift & Rekonsiliasi Kas</h3>
+            <div class="bg-gray-50 p-3 rounded-lg space-y-1.5 text-xs">
+                <div class="flex justify-between"><span>Modal Awal Laci:</span><span id="recOpeningCash" class="font-semibold">Rp 0</span></div>
+                <div class="flex justify-between text-emerald-700"><span>+ Penjualan Tunai Shift Ini:</span><span id="recCashSales" class="font-semibold">Rp 0</span></div>
+                <div class="flex justify-between text-indigo-700"><span>(Info) Penjualan Non-Tunai:</span><span id="recNonCashSales" class="font-semibold">Rp 0</span></div>
+                <div class="flex justify-between text-rose-700"><span>- Pengeluaran Shift Ini:</span><span id="recExpenses" class="font-semibold">Rp 0</span></div>
+                <div class="flex justify-between font-bold text-gray-900 border-t pt-1.5 text-sm">
+                    <span>Ekspektasi Kas di Laci:</span>
+                    <span id="recExpectedCash" class="text-indigo-700">Rp 0</span>
+                </div>
+            </div>
+            <div>
+                <label for="recActualClosingCash" class="block text-xs font-medium text-gray-700 mb-1">Uang Fisik Aktual di Laci (Rp)</label>
+                <input type="number" id="recActualClosingCash" oninput="updateShiftVarianceDisplay()" placeholder="Hitung uang fisik di laci..." class="w-full border rounded-lg px-3 py-2 text-sm font-semibold">
+            </div>
+            <div class="flex justify-between items-center text-xs font-bold p-2.5 rounded-lg bg-amber-50 border border-amber-200">
+                <span>Selisih Kas (Aktual - Ekspektasi):</span>
+                <span id="recVarianceText" class="text-gray-900">Rp 0</span>
+            </div>
+            <div>
+                <label for="recShiftNotes" class="block text-xs font-medium text-gray-600 mb-1">Catatan Tutup Shift (Opsional)</label>
+                <input type="text" id="recShiftNotes" placeholder="Contoh: Setor ke owner / selisih receh" class="w-full border rounded-lg px-3 py-2 text-xs">
+            </div>
+            <div class="flex gap-2 pt-2 border-t">
+                <button onclick="confirmCloseShift()" class="flex-1 py-2.5 bg-rose-600 hover:bg-rose-700 text-white font-semibold rounded-lg text-xs">Simpan & Tutup Shift</button>
+                <button onclick="closeCloseShiftModal()" class="flex-1 py-2.5 bg-gray-100 hover:bg-gray-200 text-gray-800 font-semibold rounded-lg text-xs">Batal</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL RINGKASAN STRUK TRANSAKSI -->
+    <div id="receiptModal" class="fixed inset-0 bg-black/50 hidden items-center justify-center p-4 z-50">
+        <div class="bg-white rounded-xl shadow-lg max-w-sm w-full p-5 space-y-3 text-sm">
+            <div class="text-center border-b pb-2.5">
+                <h3 class="font-bold text-gray-900 text-base">STRUK TRANSAKSI</h3>
+                <p class="text-xs text-gray-500">POS UMKM MERDEKA</p>
+            </div>
+            <div id="receiptContent" class="space-y-1.5 text-xs text-gray-700"></div>
+            <div class="flex gap-2 pt-2 border-t no-print">
+                <button onclick="window.print()" class="flex-1 py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold rounded-lg text-xs">Cetak Struk</button>
+                <button onclick="closeReceiptModal()" class="flex-1 py-2 bg-gray-100 hover:bg-gray-200 text-gray-800 font-semibold rounded-lg text-xs">Tutup</button>
+            </div>
+        </div>
+    </div>
 
     <script>
         const SUPABASE_URL = "https://uxhdxzontuwpjmvwtxbw.supabase.co";
@@ -329,9 +499,14 @@
         const _supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
         let cart = [];
+        let activePendingBillId = null;
+        let currentOpenShift = null;
+        let shiftCalcSnapshot = { opening: 0, cashSales: 0, nonCashSales: 0, expenses: 0, expected: 0 };
         let allVisits = [];
         let selectedVisit = null;
         let posMenuItems = [];
+        let allCategories = [];
+        let selectedCategoryId = "ALL";
         let allPaymentMethods = [];
 
         window.onload = async function() {
@@ -341,8 +516,10 @@
         };
 
         async function initPOS() {
+            await loadActiveShift();
             await loadVisitsForPOS();
             await loadAllPaymentMethods();
+            await loadPendingBills();
             if (selectedVisit) {
                 await selectPOSVisit(selectedVisit.id);
             }
@@ -363,7 +540,7 @@
         }
 
         function switchBoTab(tab) {
-            const tabs = ["catalog", "visits", "payments", "reports"];
+            const tabs = ["catalog", "visits", "payments", "reports", "shifts"];
             tabs.forEach(function(t) {
                 const section = document.getElementById("boSection" + t.charAt(0).toUpperCase() + t.slice(1));
                 const btn = document.getElementById("boTab" + t.charAt(0).toUpperCase() + t.slice(1));
@@ -385,9 +562,254 @@
                 loadPaymentMethodsBackoffice();
             } else if (tab === "reports") {
                 loadReportsData();
+            } else if (tab === "shifts") {
+                loadShiftsHistory();
             }
         }
 
+        // --- MANAJEMEN SHIFT & KAS LACI ---
+        async function loadActiveShift() {
+            const badge = document.getElementById("shiftStatusBadge");
+            const summaryLine = document.getElementById("shiftSummaryLine");
+            const btnOpen = document.getElementById("btnOpenShift");
+            const btnClose = document.getElementById("btnCloseShift");
+
+            const { data, error } = await _supabase
+                .from("shifts")
+                .select("*")
+                .eq("status", "open")
+                .order("opened_at", { ascending: false })
+                .limit(1);
+
+            if (error) {
+                badge.className = "px-2 py-0.5 rounded text-xs font-bold bg-amber-100 text-amber-800";
+                badge.innerText = "Perlu Setup SQL Shift";
+                summaryLine.innerText = "Jalankan SQL update tabel shifts di Supabase untuk mengaktifkan kas awal & tutup shift.";
+                return;
+            }
+
+            if (data && data.length > 0) {
+                currentOpenShift = data[0];
+                badge.className = "px-2 py-0.5 rounded text-xs font-bold bg-emerald-100 text-emerald-800";
+                badge.innerText = "SHIFT AKTIF (" + (currentOpenShift.cashier_name || "Kasir") + ")";
+                const openedTime = currentOpenShift.opened_at
+                    ? new Date(currentOpenShift.opened_at).toLocaleString("id-ID", { dateStyle: "short", timeStyle: "short" })
+                    : "-";
+                summaryLine.innerText = "Mulai: " + openedTime + " | Modal Awal Kas: Rp " + Number(currentOpenShift.opening_cash || 0).toLocaleString("id-ID");
+                btnOpen.classList.add("hidden");
+                btnClose.classList.remove("hidden");
+            } else {
+                currentOpenShift = null;
+                badge.className = "px-2 py-0.5 rounded text-xs font-bold bg-rose-100 text-rose-700";
+                badge.innerText = "BELUM BUKA SHIFT";
+                summaryLine.innerText = "Klik 'Buka Shift Baru' untuk mencatat modal awal uang tunai di laci kasir.";
+                btnOpen.classList.remove("hidden");
+                btnClose.classList.add("hidden");
+            }
+        }
+
+        function openStartShiftModal() {
+            const modal = document.getElementById("startShiftModal");
+            modal.classList.remove("hidden");
+            modal.classList.add("flex");
+        }
+
+        function closeStartShiftModal() {
+            const modal = document.getElementById("startShiftModal");
+            modal.classList.add("hidden");
+            modal.classList.remove("flex");
+        }
+
+        async function confirmStartShift() {
+            const cashierName = document.getElementById("startShiftCashierName").value.trim() || "Kasir";
+            const openingCash = Math.max(0, Number(document.getElementById("startShiftOpeningCash").value || 0));
+
+            const { error } = await _supabase.from("shifts").insert([{
+                user_name: cashierName,
+                cashier_name: cashierName,
+                start_cash: openingCash,
+                opening_cash: openingCash,
+                expected_cash: openingCash,
+                status: "open",
+                opened_at: new Date().toISOString()
+            }]);
+
+            if (error) {
+                alert("Gagal membuka shift: " + error.message);
+                return;
+            }
+
+            closeStartShiftModal();
+            alert("Shift berhasil dibuka dengan modal awal Rp " + openingCash.toLocaleString("id-ID"));
+            await loadActiveShift();
+        }
+
+        async function openCloseShiftModal() {
+            if (!currentOpenShift) return alert("Tidak ada shift yang sedang aktif.");
+
+            const openedAt = currentOpenShift.opened_at || new Date(0).toISOString();
+
+            const { data: orders } = await _supabase
+                .from("orders")
+                .select("grand_total, payment_method, status, created_at")
+                .gte("created_at", openedAt);
+
+            const { data: expenses } = await _supabase
+                .from("expenses")
+                .select("amount, created_at")
+                .gte("created_at", openedAt);
+
+            let cashSales = 0;
+            let nonCashSales = 0;
+
+            (orders || []).forEach(function(o) {
+                if (o.status === "cancelled") return;
+                const amt = Number(o.grand_total || 0);
+                const pmName = (o.payment_method || "").toLowerCase();
+                const pmObj = allPaymentMethods.find(function(pm) { return pm.name.toLowerCase() === pmName; });
+                const isCash = pmObj ? pmObj.type === "Tunai" : pmName === "tunai";
+                if (isCash) {
+                    cashSales += amt;
+                } else {
+                    nonCashSales += amt;
+                }
+            });
+
+            const expensesTotal = (expenses || []).reduce(function(sum, e) { return sum + Number(e.amount || 0); }, 0);
+            const opening = Number(currentOpenShift.opening_cash || 0);
+            const expected = opening + cashSales - expensesTotal;
+
+            shiftCalcSnapshot = {
+                opening: opening,
+                cashSales: cashSales,
+                nonCashSales: nonCashSales,
+                expenses: expensesTotal,
+                expected: expected
+            };
+
+            document.getElementById("recOpeningCash").innerText = "Rp " + opening.toLocaleString("id-ID");
+            document.getElementById("recCashSales").innerText = "Rp " + cashSales.toLocaleString("id-ID");
+            document.getElementById("recNonCashSales").innerText = "Rp " + nonCashSales.toLocaleString("id-ID");
+            document.getElementById("recExpenses").innerText = "Rp " + expensesTotal.toLocaleString("id-ID");
+            document.getElementById("recExpectedCash").innerText = "Rp " + expected.toLocaleString("id-ID");
+
+            document.getElementById("recActualClosingCash").value = expected;
+            document.getElementById("recShiftNotes").value = "";
+            updateShiftVarianceDisplay();
+
+            const modal = document.getElementById("closeShiftModal");
+            modal.classList.remove("hidden");
+            modal.classList.add("flex");
+        }
+
+        function closeCloseShiftModal() {
+            const modal = document.getElementById("closeShiftModal");
+            modal.classList.add("hidden");
+            modal.classList.remove("flex");
+        }
+
+        function updateShiftVarianceDisplay() {
+            const actual = Number(document.getElementById("recActualClosingCash").value || 0);
+            const diff = actual - shiftCalcSnapshot.expected;
+            const el = document.getElementById("recVarianceText");
+            if (diff === 0) {
+                el.className = "text-emerald-700";
+                el.innerText = "Rp 0 (Pas / Seimbang)";
+            } else if (diff > 0) {
+                el.className = "text-indigo-700";
+                el.innerText = "+ Rp " + diff.toLocaleString("id-ID") + " (Lebih)";
+            } else {
+                el.className = "text-rose-700";
+                el.innerText = "- Rp " + Math.abs(diff).toLocaleString("id-ID") + " (Kurang)";
+            }
+        }
+
+        async function confirmCloseShift() {
+            if (!currentOpenShift) return;
+            const actualClosing = Math.max(0, Number(document.getElementById("recActualClosingCash").value || 0));
+            const difference = actualClosing - shiftCalcSnapshot.expected;
+            const notes = document.getElementById("recShiftNotes").value.trim();
+
+            const { error } = await _supabase
+                .from("shifts")
+                .update({
+                    expected_cash: shiftCalcSnapshot.expected,
+                    closing_cash: actualClosing,
+                    difference: difference,
+                    cash_sales_total: shiftCalcSnapshot.cashSales,
+                    non_cash_sales_total: shiftCalcSnapshot.nonCashSales,
+                    expenses_total: shiftCalcSnapshot.expenses,
+                    notes: notes || null,
+                    status: "closed",
+                    closed_at: new Date().toISOString()
+                })
+                .eq("id", currentOpenShift.id);
+
+            if (error) {
+                alert("Gagal menutup shift: " + error.message);
+                return;
+            }
+
+            closeCloseShiftModal();
+            alert("Shift berhasil ditutup dan rekonsiliasi kas tersimpan!");
+            await loadActiveShift();
+        }
+
+        async function loadShiftsHistory() {
+            const tbody = document.getElementById("shiftsHistoryTableBody");
+            if (!tbody) return;
+            tbody.innerHTML = '<tr><td colspan="9" class="p-4 text-center text-gray-400">Memuat riwayat shift...</td></tr>';
+
+            const { data, error } = await _supabase
+                .from("shifts")
+                .select("*")
+                .order("opened_at", { ascending: false })
+                .limit(30);
+
+            if (error) {
+                tbody.innerHTML = '<tr><td colspan="9" class="p-4 text-center text-red-500">Gagal memuat riwayat shift: ' + error.message + '</td></tr>';
+                return;
+            }
+
+            if (!data || data.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="9" class="p-4 text-center text-gray-400">Belum ada data shift tercatat.</td></tr>';
+                return;
+            }
+
+            tbody.innerHTML = "";
+            data.forEach(function(sh) {
+                const openedStr = sh.opened_at
+                    ? new Date(sh.opened_at).toLocaleString("id-ID", { dateStyle: "short", timeStyle: "short" })
+                    : "-";
+                const diffVal = sh.difference !== null && sh.difference !== undefined ? Number(sh.difference) : null;
+                const diffHtml = diffVal === null
+                    ? "-"
+                    : (diffVal === 0
+                        ? '<span class="text-emerald-700 font-semibold">Rp 0</span>'
+                        : (diffVal > 0
+                            ? '<span class="text-indigo-700 font-semibold">+Rp ' + diffVal.toLocaleString("id-ID") + '</span>'
+                            : '<span class="text-rose-700 font-semibold">-Rp ' + Math.abs(diffVal).toLocaleString("id-ID") + '</span>'));
+
+                const statusBadge = sh.status === "open"
+                    ? '<span class="px-2 py-0.5 rounded text-xs font-semibold bg-emerald-50 text-emerald-700">Open</span>'
+                    : '<span class="px-2 py-0.5 rounded text-xs font-semibold bg-gray-100 text-gray-600">Closed</span>';
+
+                tbody.innerHTML +=
+                    '<tr class="hover:bg-gray-50">' +
+                        '<td class="p-2.5 font-medium text-gray-900">' + (sh.cashier_name || "-") + '</td>' +
+                        '<td class="p-2.5 text-xs">' + openedStr + '</td>' +
+                        '<td class="p-2.5">Rp ' + Number(sh.opening_cash || 0).toLocaleString("id-ID") + '</td>' +
+                        '<td class="p-2.5 text-emerald-700">Rp ' + Number(sh.cash_sales_total || 0).toLocaleString("id-ID") + '</td>' +
+                        '<td class="p-2.5 text-rose-700">Rp ' + Number(sh.expenses_total || 0).toLocaleString("id-ID") + '</td>' +
+                        '<td class="p-2.5 font-semibold">Rp ' + Number(sh.expected_cash || 0).toLocaleString("id-ID") + '</td>' +
+                        '<td class="p-2.5">' + (sh.closing_cash !== null && sh.closing_cash !== undefined ? "Rp " + Number(sh.closing_cash).toLocaleString("id-ID") : "-") + '</td>' +
+                        '<td class="p-2.5">' + diffHtml + '</td>' +
+                        '<td class="p-2.5">' + statusBadge + '</td>' +
+                    '</tr>';
+            });
+        }
+
+        // --- BACKOFFICE: KATEGORI & PRODUK ---
         async function addCategory() {
             const name = document.getElementById("categoryName").value.trim();
             if (!name) return alert("Nama kategori kosong!");
@@ -403,11 +825,38 @@
         async function loadCategories() {
             const selectEl = document.getElementById("productCategory");
             const { data } = await _supabase.from("categories").select("*").order("name");
-            if (!data) return;
+            allCategories = data || [];
+            if (!selectEl) return;
             selectEl.innerHTML = '<option value="">Pilih Kategori...</option>';
-            data.forEach(function(cat) {
+            allCategories.forEach(function(cat) {
                 selectEl.innerHTML += '<option value="' + cat.id + '">' + cat.name + '</option>';
             });
+            renderPOSCategoryButtons();
+        }
+
+        function renderPOSCategoryButtons() {
+            const container = document.getElementById("posCategoryButtons");
+            if (!container) return;
+            container.innerHTML = "";
+
+            const allCls = selectedCategoryId === "ALL"
+                ? "bg-indigo-100 text-indigo-800 border-indigo-300"
+                : "bg-gray-50 text-gray-600 border-gray-200 hover:bg-gray-100";
+            container.innerHTML += '<button onclick="selectPOSCategory(\'ALL\')" class="px-2.5 py-1 rounded-md text-xs font-semibold border ' + allCls + '">Semua</button>';
+
+            allCategories.forEach(function(cat) {
+                const isAct = selectedCategoryId === cat.id;
+                const cls = isAct
+                    ? "bg-indigo-100 text-indigo-800 border-indigo-300"
+                    : "bg-gray-50 text-gray-600 border-gray-200 hover:bg-gray-100";
+                container.innerHTML += '<button onclick="selectPOSCategory(\'' + cat.id + '\')" class="px-2.5 py-1 rounded-md text-xs font-semibold border ' + cls + '">' + cat.name + '</button>';
+            });
+        }
+
+        function selectPOSCategory(catId) {
+            selectedCategoryId = catId;
+            renderPOSCategoryButtons();
+            renderPOSProductGrid();
         }
 
         async function addProduct() {
@@ -767,18 +1216,21 @@
 
         async function loadReportsData() {
             const ordersBody = document.getElementById("reportOrdersTableBody");
+            const visitBody = document.getElementById("reportVisitBreakdownBody");
             ordersBody.innerHTML = '<tr><td colspan="6" class="p-4 text-center text-gray-400">Memuat laporan...</td></tr>';
+            visitBody.innerHTML = '<tr><td colspan="5" class="p-4 text-center text-gray-400">Memuat ringkasan per visit...</td></tr>';
 
             const { data: orders, error: orderErr } = await _supabase
                 .from("orders")
                 .select("*")
                 .order("created_at", { ascending: false })
-                .limit(30);
+                .limit(100);
 
             const { data: expenses } = await _supabase.from("expenses").select("amount");
 
             if (orderErr) {
                 ordersBody.innerHTML = '<tr><td colspan="6" class="p-4 text-center text-red-500">Gagal memuat pesanan: ' + orderErr.message + '</td></tr>';
+                visitBody.innerHTML = '<tr><td colspan="5" class="p-4 text-center text-red-500">Gagal memuat ringkasan visit.</td></tr>';
                 return;
             }
 
@@ -795,13 +1247,46 @@
             document.getElementById("reportTotalExpenses").innerText = "Rp " + totalExpenses.toLocaleString("id-ID");
             document.getElementById("reportFinalNet").innerText = "Rp " + finalNet.toLocaleString("id-ID");
 
+            const visitMap = {};
+            validOrders.forEach(function(o) {
+                const vName = o.visit_name || "TANPA VISIT";
+                if (!visitMap[vName]) {
+                    visitMap[vName] = { count: 0, gross: 0, fee: 0, net: 0 };
+                }
+                const g = Number(o.gross_total || o.grand_total || 0);
+                const f = Number(o.fee_amount || 0);
+                const n = Number(o.net_amount || (g - f));
+                visitMap[vName].count += 1;
+                visitMap[vName].gross += g;
+                visitMap[vName].fee += f;
+                visitMap[vName].net += n;
+            });
+
+            const visitKeys = Object.keys(visitMap);
+            if (visitKeys.length === 0) {
+                visitBody.innerHTML = '<tr><td colspan="5" class="p-4 text-center text-gray-400">Belum ada data penjualan per visit.</td></tr>';
+            } else {
+                visitBody.innerHTML = "";
+                visitKeys.forEach(function(k) {
+                    const row = visitMap[k];
+                    visitBody.innerHTML +=
+                        '<tr class="hover:bg-gray-50">' +
+                            '<td class="p-2.5 font-semibold text-indigo-700">' + k + '</td>' +
+                            '<td class="p-2.5 text-center font-medium">' + row.count + '</td>' +
+                            '<td class="p-2.5 font-medium">Rp ' + row.gross.toLocaleString("id-ID") + '</td>' +
+                            '<td class="p-2.5 text-amber-700">Rp ' + row.fee.toLocaleString("id-ID") + '</td>' +
+                            '<td class="p-2.5 font-semibold text-emerald-700">Rp ' + row.net.toLocaleString("id-ID") + '</td>' +
+                        '</tr>';
+                });
+            }
+
             if (!orders || orders.length === 0) {
                 ordersBody.innerHTML = '<tr><td colspan="6" class="p-4 text-center text-gray-400">Belum ada transaksi tercatat.</td></tr>';
                 return;
             }
 
             ordersBody.innerHTML = "";
-            orders.forEach(function(ord) {
+            orders.slice(0, 30).forEach(function(ord) {
                 const gross = Number(ord.gross_total || ord.grand_total || 0);
                 const fee = Number(ord.fee_amount || 0);
                 const net = Number(ord.net_amount || (gross - fee));
@@ -823,6 +1308,124 @@
             loadVisitsBackoffice();
             loadPaymentMethodsBackoffice();
             loadReportsData();
+            loadShiftsHistory();
+        }
+
+        // --- PENDING BILLS ---
+        async function loadPendingBills() {
+            const listEl = document.getElementById("pendingBillsList");
+            if (!listEl) return;
+            listEl.innerHTML = '<p class="text-gray-400 col-span-full text-center py-3">Memuat pending bills...</p>';
+
+            const { data, error } = await _supabase
+                .from("pending_bills")
+                .select("*")
+                .order("created_at", { ascending: false });
+
+            if (error) {
+                listEl.innerHTML = '<p class="text-amber-700 col-span-full text-center py-3">Tabel pending_bills belum dibuat di Supabase.</p>';
+                return;
+            }
+
+            if (!data || data.length === 0) {
+                listEl.innerHTML = '<p class="text-gray-400 col-span-full text-center py-3">Tidak ada pending bill aktif.</p>';
+                return;
+            }
+
+            listEl.innerHTML = "";
+            data.forEach(function(bill) {
+                const isEditing = activePendingBillId === bill.id;
+                listEl.innerHTML +=
+                    '<div class="border rounded-lg p-2.5 flex justify-between items-center gap-2 ' + (isEditing ? 'border-amber-500 bg-amber-50/40' : 'bg-gray-50') + '">' +
+                        '<div>' +
+                            '<p class="font-bold text-gray-900">' + bill.bill_label + ' <span class="text-[11px] font-semibold text-indigo-700">(' + bill.visit_name + ')</span></p>' +
+                            '<p class="text-gray-600 font-semibold mt-0.5">Rp ' + Number(bill.gross_total || 0).toLocaleString("id-ID") + '</p>' +
+                        '</div>' +
+                        '<div class="flex items-center gap-1.5">' +
+                            '<button onclick="resumePendingBill(\'' + bill.id + '\')" class="px-2.5 py-1 bg-indigo-600 hover:bg-indigo-700 text-white rounded font-semibold">Buka</button>' +
+                            '<button onclick="deletePendingBill(\'' + bill.id + '\')" class="px-2 py-1 bg-red-50 hover:bg-red-100 text-red-600 rounded font-semibold">Hapus</button>' +
+                        '</div>' +
+                    '</div>';
+            });
+        }
+
+        async function savePendingBill() {
+            if (cart.length === 0) return alert("Keranjang masih kosong!");
+            const cust = document.getElementById("customerName").value.trim();
+            const vName = selectedVisit ? selectedVisit.name : "DINE IN";
+            const billLabel = cust || (vName + " #" + Math.floor(100 + Math.random() * 900));
+            const grossTotal = cart.reduce(function(sum, item) { return sum + (item.price * item.qty); }, 0);
+
+            if (activePendingBillId) {
+                const { error } = await _supabase
+                    .from("pending_bills")
+                    .update({
+                        bill_label: billLabel,
+                        visit_id: selectedVisit ? selectedVisit.id : null,
+                        visit_name: vName,
+                        customer_name: cust || null,
+                        items_json: cart,
+                        gross_total: grossTotal
+                    })
+                    .eq("id", activePendingBillId);
+
+                if (error) return alert("Gagal memperbarui pending bill: " + error.message);
+                alert("Pending bill diperbarui!");
+            } else {
+                const { error } = await _supabase
+                    .from("pending_bills")
+                    .insert([{
+                        bill_label: billLabel,
+                        visit_id: selectedVisit ? selectedVisit.id : null,
+                        visit_name: vName,
+                        customer_name: cust || null,
+                        items_json: cart,
+                        gross_total: grossTotal
+                    }]);
+
+                if (error) return alert("Gagal menyimpan pending bill: " + error.message);
+                alert("Pesanan disimpan ke Pending Bills!");
+            }
+
+            cart = [];
+            activePendingBillId = null;
+            document.getElementById("customerName").value = "";
+            renderCart();
+            loadPendingBills();
+        }
+
+        async function resumePendingBill(billId) {
+            const { data, error } = await _supabase
+                .from("pending_bills")
+                .select("*")
+                .eq("id", billId)
+                .single();
+
+            if (error || !data) return alert("Gagal memuat pending bill.");
+
+            if (data.visit_id && allVisits.some(function(v) { return v.id === data.visit_id; })) {
+                selectedVisit = allVisits.find(function(v) { return v.id === data.visit_id; });
+                renderPOSVisitButtons();
+                document.getElementById("activeVisitBadge").innerText = selectedVisit.name;
+                filterPaymentMethodsForVisit();
+                await loadProductsForSelectedVisit();
+            }
+
+            cart = Array.isArray(data.items_json) ? data.items_json.slice() : [];
+            activePendingBillId = data.id;
+            document.getElementById("customerName").value = data.customer_name || data.bill_label || "";
+            renderCart();
+            loadPendingBills();
+        }
+
+        async function deletePendingBill(billId) {
+            if (!confirm("Hapus pending bill ini?")) return;
+            const { error } = await _supabase.from("pending_bills").delete().eq("id", billId);
+            if (error) return alert("Gagal menghapus pending bill: " + error.message);
+            if (activePendingBillId === billId) {
+                activePendingBillId = null;
+            }
+            loadPendingBills();
         }
 
         async function loadVisitsForPOS() {
@@ -863,6 +1466,7 @@
                 const ok = confirm("Ganti jenis visit akan mengosongkan keranjang aktif agar harga sesuai visit baru. Lanjutkan?");
                 if (!ok) return;
                 cart = [];
+                activePendingBillId = null;
                 renderCart();
             }
 
@@ -980,14 +1584,13 @@
 
         async function loadProductsForSelectedVisit() {
             const grid = document.getElementById("posProductGrid");
-            const countBadge = document.getElementById("posMenuCount");
             grid.innerHTML = '<p class="text-gray-400 text-sm col-span-full text-center py-6">Memuat menu visit...</p>';
 
             if (!selectedVisit) return;
 
             const { data, error } = await _supabase
                 .from("visit_products")
-                .select("product_id, price, is_active, products(id, name, is_active)")
+                .select("product_id, price, is_active, products(id, name, category_id, is_active)")
                 .eq("visit_id", selectedVisit.id)
                 .eq("is_active", true);
 
@@ -1002,19 +1605,32 @@
                     return {
                         id: row.products.id,
                         name: row.products.name,
+                        category_id: row.products.category_id,
                         price: Number(row.price)
                     };
                 });
 
-            countBadge.innerText = posMenuItems.length + " menu";
+            renderPOSProductGrid();
+        }
 
-            if (posMenuItems.length === 0) {
-                grid.innerHTML = '<p class="text-gray-400 text-sm col-span-full text-center py-6">Tidak ada menu aktif untuk visit ' + selectedVisit.name + '. Atur di Backoffice > Visit & Harga Menu.</p>';
+        function renderPOSProductGrid() {
+            const grid = document.getElementById("posProductGrid");
+            const countBadge = document.getElementById("posMenuCount");
+            if (!grid || !countBadge) return;
+
+            const filtered = selectedCategoryId === "ALL"
+                ? posMenuItems
+                : posMenuItems.filter(function(item) { return item.category_id === selectedCategoryId; });
+
+            countBadge.innerText = filtered.length + " menu";
+
+            if (filtered.length === 0) {
+                grid.innerHTML = '<p class="text-gray-400 text-sm col-span-full text-center py-6">Tidak ada menu aktif untuk filter/visit ini.</p>';
                 return;
             }
 
             grid.innerHTML = "";
-            posMenuItems.forEach(function(prod) {
+            filtered.forEach(function(prod) {
                 grid.innerHTML +=
                     '<div onclick="addToCart(\'' + prod.id + '\')" class="border rounded-xl p-3 bg-white hover:border-indigo-500 cursor-pointer shadow-sm transition flex flex-col justify-between">' +
                         '<div>' +
@@ -1037,6 +1653,24 @@
             renderCart();
         }
 
+        function changeCartQty(index, delta) {
+            if (!cart[index]) return;
+            cart[index].qty += delta;
+            if (cart[index].qty <= 0) {
+                cart.splice(index, 1);
+            }
+            renderCart();
+        }
+
+        function clearCart() {
+            if (cart.length === 0) return;
+            if (!confirm("Kosongkan keranjang pesanan aktif?")) return;
+            cart = [];
+            activePendingBillId = null;
+            renderCart();
+            loadPendingBills();
+        }
+
         function renderCart() {
             const listEl = document.getElementById("cartItemsList");
             const totalEl = document.getElementById("cartGrandTotal");
@@ -1052,13 +1686,16 @@
                 const subtotal = item.price * item.qty;
                 grandTotal += subtotal;
                 listEl.innerHTML +=
-                    '<div class="py-2 flex justify-between items-center">' +
+                    '<div class="py-2 flex justify-between items-center gap-2">' +
                         '<div>' +
                             '<p class="font-medium text-gray-800">' + item.name + '</p>' +
                             '<p class="text-xs text-gray-500">Rp ' + Number(item.price).toLocaleString("id-ID") + ' x ' + item.qty + '</p>' +
                         '</div>' +
-                        '<div class="flex items-center gap-2">' +
-                            '<span class="font-semibold text-gray-800">Rp ' + Number(subtotal).toLocaleString("id-ID") + '</span>' +
+                        '<div class="flex items-center gap-1.5">' +
+                            '<button onclick="changeCartQty(' + index + ', -1)" class="w-6 h-6 bg-gray-100 hover:bg-gray-200 rounded text-xs font-bold">-</button>' +
+                            '<span class="text-xs font-semibold w-4 text-center">' + item.qty + '</span>' +
+                            '<button onclick="changeCartQty(' + index + ', 1)" class="w-6 h-6 bg-gray-100 hover:bg-gray-200 rounded text-xs font-bold">+</button>' +
+                            '<span class="font-semibold text-gray-800 text-xs ml-1">Rp ' + Number(subtotal).toLocaleString("id-ID") + '</span>' +
                             '<button onclick="removeFromCart(' + index + ')" class="text-red-500 text-xs font-bold px-1.5 py-0.5 bg-red-50 rounded">x</button>' +
                         '</div>' +
                     '</div>';
@@ -1070,6 +1707,41 @@
         function removeFromCart(index) {
             cart.splice(index, 1);
             renderCart();
+        }
+
+        function showReceiptModal(summary) {
+            const modal = document.getElementById("receiptModal");
+            const content = document.getElementById("receiptContent");
+            let itemsHtml = "";
+            summary.items.forEach(function(it) {
+                itemsHtml +=
+                    '<div class="flex justify-between">' +
+                        '<span>' + it.name + ' x' + it.qty + '</span>' +
+                        '<span>Rp ' + Number(it.price * it.qty).toLocaleString("id-ID") + '</span>' +
+                    '</div>';
+            });
+
+            content.innerHTML =
+                '<div class="flex justify-between"><span>Visit:</span><span class="font-semibold">' + summary.visitName + '</span></div>' +
+                '<div class="flex justify-between"><span>Pelanggan/Meja:</span><span class="font-semibold">' + summary.customerName + '</span></div>' +
+                '<div class="flex justify-between"><span>Metode:</span><span class="font-semibold">' + summary.paymentMethod + '</span></div>' +
+                '<div class="border-t border-dashed my-2 pt-2 space-y-1">' + itemsHtml + '</div>' +
+                '<div class="border-t pt-2 flex justify-between font-bold text-gray-900"><span>Total Tagihan</span><span>Rp ' + Number(summary.grandTotal).toLocaleString("id-ID") + '</span></div>' +
+                '<div class="flex justify-between text-amber-700"><span>Potongan (' + summary.feePercent + '%)</span><span>- Rp ' + Number(summary.feeAmount).toLocaleString("id-ID") + '</span></div>' +
+                '<div class="flex justify-between font-semibold text-emerald-700"><span>Est. Terima Bersih</span><span>Rp ' + Number(summary.netAmount).toLocaleString("id-ID") + '</span></div>' +
+                (summary.isCash
+                    ? '<div class="flex justify-between text-gray-600"><span>Uang Diterima</span><span>Rp ' + Number(summary.paidAmount).toLocaleString("id-ID") + '</span></div>' +
+                      '<div class="flex justify-between text-gray-600"><span>Kembalian</span><span>Rp ' + Number(summary.changeAmount).toLocaleString("id-ID") + '</span></div>'
+                    : "");
+
+            modal.classList.remove("hidden");
+            modal.classList.add("flex");
+        }
+
+        function closeReceiptModal() {
+            const modal = document.getElementById("receiptModal");
+            modal.classList.add("hidden");
+            modal.classList.remove("flex");
         }
 
         async function processPayment() {
@@ -1127,7 +1799,25 @@
             if (itemError) {
                 alert("Gagal menyimpan detail item: " + itemError.message);
             } else {
-                alert("Transaksi Berhasil! Visit: " + (selectedVisit ? selectedVisit.name : "-") + " | Metode: " + paymentMethod + " | Bersih: Rp " + netAmount.toLocaleString("id-ID"));
+                if (activePendingBillId) {
+                    await _supabase.from("pending_bills").delete().eq("id", activePendingBillId);
+                    activePendingBillId = null;
+                    loadPendingBills();
+                }
+
+                showReceiptModal({
+                    visitName: selectedVisit ? selectedVisit.name : "-",
+                    customerName: customerName,
+                    paymentMethod: paymentMethod,
+                    items: cart.slice(),
+                    grandTotal: grandTotal,
+                    feePercent: feePercent,
+                    feeAmount: feeAmount,
+                    netAmount: netAmount,
+                    isCash: isCash,
+                    paidAmount: paidAmount,
+                    changeAmount: changeAmount
+                });
                 cart = [];
                 document.getElementById("customerName").value = "";
                 document.getElementById("cashReceived").value = "";
