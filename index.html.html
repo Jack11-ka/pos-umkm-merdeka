@@ -1,0 +1,1139 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>POS UMKM Merdeka</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body class="bg-gray-100 font-sans antialiased">
+
+    <header class="bg-indigo-600 text-white shadow-md">
+        <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap justify-between items-center gap-2">
+            <h1 class="text-lg font-bold">POS UMKM MERDEKA</h1>
+            <div class="space-x-2">
+                <button onclick="switchView('cashier')" id="btnCashier" class="px-3 py-1.5 bg-indigo-700 hover:bg-indigo-800 rounded-lg text-sm font-medium">Kasir (POS)</button>
+                <button onclick="switchView('backoffice')" id="btnBackoffice" class="px-3 py-1.5 bg-indigo-500 hover:bg-indigo-400 rounded-lg text-sm font-medium">Backoffice</button>
+            </div>
+        </div>
+    </header>
+
+    <main id="cashierView" class="max-w-7xl mx-auto p-4 grid grid-cols-1 lg:grid-cols-3 gap-4">
+        <div class="lg:col-span-2 flex flex-col gap-4">
+            <div class="bg-white p-4 rounded-xl shadow-sm">
+                <div class="flex justify-between items-center mb-2">
+                    <h2 class="font-bold text-gray-800 text-sm">1. Pilih Jenis Tamu / Visit</h2>
+                    <span id="activeVisitBadge" class="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700">-</span>
+                </div>
+                <div id="posVisitButtons" class="flex flex-wrap gap-2">
+                    <span class="text-xs text-gray-400">Memuat daftar visit...</span>
+                </div>
+            </div>
+
+            <div class="bg-white p-4 rounded-xl shadow-sm">
+                <div class="flex justify-between items-center mb-2">
+                    <h2 class="font-bold text-gray-800 text-base">2. Katalog Menu</h2>
+                    <span id="posMenuCount" class="text-xs text-gray-500">0 menu</span>
+                </div>
+                <div id="posProductGrid" class="grid grid-cols-2 sm:grid-cols-3 gap-3 max-h-[65vh] overflow-y-auto p-1">
+                    <p class="text-gray-400 text-sm col-span-full text-center py-6">Memuat produk...</p>
+                </div>
+            </div>
+        </div>
+
+        <div class="bg-white rounded-xl shadow-sm p-4 flex flex-col justify-between">
+            <div>
+                <div class="flex justify-between items-center pb-3 border-b gap-2">
+                    <h3 class="font-bold text-gray-800 text-base">Pesanan Aktif</h3>
+                    <input type="text" id="customerName" placeholder="Nama / Meja / No. Order" class="border rounded px-2 py-1 text-xs w-36">
+                </div>
+                <div id="cartItemsList" class="divide-y max-h-48 overflow-y-auto my-3 text-sm">
+                    <p class="text-gray-400 text-center py-4">Keranjang masih kosong</p>
+                </div>
+            </div>
+
+            <div class="border-t pt-3 space-y-2.5">
+                <div>
+                    <label for="posPaymentMethod" class="block text-xs font-medium text-gray-600 mb-1">Metode Pembayaran</label>
+                    <select id="posPaymentMethod" onchange="onPaymentMethodChange()" class="w-full border rounded-lg px-2.5 py-1.5 text-sm bg-white">
+                        <option value="Tunai">Tunai</option>
+                    </select>
+                </div>
+
+                <div class="bg-amber-50/70 border border-amber-200/80 p-2.5 rounded-lg space-y-1.5">
+                    <div class="flex justify-between items-center text-xs">
+                        <label for="posFeePercent" class="text-gray-700 font-medium">Potongan / MDR (%)</label>
+                        <input type="number" step="0.1" min="0" max="100" id="posFeePercent" oninput="onFeePercentInput()" value="0" class="border rounded px-2 py-1 text-xs w-24 text-right bg-white">
+                    </div>
+                    <div class="flex justify-between items-center text-xs">
+                        <label for="posFeeAmount" class="text-gray-700 font-medium">Nominal Potongan (Rp)</label>
+                        <input type="number" step="1" min="0" id="posFeeAmount" oninput="onFeeAmountInput()" value="0" class="border rounded px-2 py-1 text-xs w-28 text-right bg-white">
+                    </div>
+                    <div class="flex justify-between items-center text-xs font-semibold pt-0.5 border-t border-amber-200/70">
+                        <span class="text-gray-600">Est. Terima Bersih</span>
+                        <span id="posNetEstimate" class="text-emerald-700">Rp 0</span>
+                    </div>
+                </div>
+
+                <div id="cashPaymentBox" class="space-y-1.5 bg-gray-50 p-2.5 rounded-lg">
+                    <div class="flex justify-between items-center text-xs">
+                        <label for="cashReceived" class="text-gray-600 font-medium">Uang Diterima (Rp)</label>
+                        <input type="number" id="cashReceived" oninput="calculateChange()" placeholder="0" class="border rounded px-2 py-1 text-xs w-32 text-right bg-white">
+                    </div>
+                    <div class="flex justify-between items-center text-xs font-semibold">
+                        <span class="text-gray-600">Kembalian</span>
+                        <span id="cashChangeText" class="text-emerald-600">Rp 0</span>
+                    </div>
+                </div>
+
+                <div class="flex justify-between text-sm font-bold text-gray-900 pt-1">
+                    <span>Total Tagihan</span>
+                    <span id="cartGrandTotal" class="text-indigo-600">Rp 0</span>
+                </div>
+                <button onclick="processPayment()" class="w-full py-3 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded-lg text-sm shadow-sm">Proses Pembayaran</button>
+            </div>
+        </div>
+    </main>
+
+    <main id="backofficeView" class="max-w-7xl mx-auto p-4 space-y-5 hidden">
+        <div class="bg-white p-4 rounded-xl shadow-sm flex flex-wrap justify-between items-center gap-3">
+            <div>
+                <h2 class="font-bold text-gray-800 text-lg">Backoffice UMKM</h2>
+                <p id="connectionStatus" class="text-xs text-emerald-600 font-medium">Terhubung ke Supabase</p>
+            </div>
+            <button onclick="loadBackofficeData()" class="px-3 py-1.5 bg-gray-100 hover:bg-gray-200 text-gray-700 text-xs font-semibold rounded-lg">Muat Ulang Semua</button>
+        </div>
+
+        <div class="bg-white p-2 rounded-xl shadow-sm flex flex-wrap gap-2">
+            <button onclick="switchBoTab('catalog')" id="boTabCatalog" class="px-3.5 py-2 rounded-lg text-xs font-semibold bg-indigo-600 text-white">Produk & Kategori</button>
+            <button onclick="switchBoTab('visits')" id="boTabVisits" class="px-3.5 py-2 rounded-lg text-xs font-semibold bg-gray-100 text-gray-700 hover:bg-gray-200">Visit & Harga Menu</button>
+            <button onclick="switchBoTab('payments')" id="boTabPayments" class="px-3.5 py-2 rounded-lg text-xs font-semibold bg-gray-100 text-gray-700 hover:bg-gray-200">Metode Pembayaran</button>
+            <button onclick="switchBoTab('reports')" id="boTabReports" class="px-3.5 py-2 rounded-lg text-xs font-semibold bg-gray-100 text-gray-700 hover:bg-gray-200">Dashboard & Laporan</button>
+        </div>
+
+        <section id="boSectionCatalog" class="grid grid-cols-1 md:grid-cols-3 gap-6">
+            <div class="space-y-6">
+                <div class="bg-white p-5 rounded-xl shadow-sm space-y-3">
+                    <h3 class="font-bold text-gray-800 text-sm border-b pb-2">1. Tambah Kategori Baru</h3>
+                    <input type="text" id="categoryName" placeholder="Contoh: Makanan" class="w-full border rounded-lg px-3 py-2 text-sm">
+                    <button onclick="addCategory()" class="w-full py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold rounded-lg text-sm">Simpan Kategori</button>
+                </div>
+
+                <div class="bg-white p-5 rounded-xl shadow-sm space-y-3">
+                    <h3 class="font-bold text-gray-800 text-sm border-b pb-2">2. Tambah Menu Produk</h3>
+                    <select id="productCategory" class="w-full border rounded-lg px-3 py-2 text-sm bg-white">
+                        <option value="">Pilih Kategori...</option>
+                    </select>
+                    <input type="text" id="productName" placeholder="Nama Produk" class="w-full border rounded-lg px-3 py-2 text-sm">
+                    <input type="number" id="productPrice" placeholder="Harga Dasar / Dine In (Rp)" class="w-full border rounded-lg px-3 py-2 text-sm">
+                    <button onclick="addProduct()" class="w-full py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded-lg text-sm">Simpan Produk</button>
+                </div>
+            </div>
+
+            <div class="md:col-span-2 bg-white p-5 rounded-xl shadow-sm">
+                <h3 class="font-bold text-gray-800 text-sm border-b pb-2 mb-3">Daftar Master Menu Tersimpan</h3>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left text-sm text-gray-600">
+                        <thead class="bg-gray-50 border-b text-gray-700 font-semibold">
+                            <tr>
+                                <th class="p-2.5">Nama Produk</th>
+                                <th class="p-2.5">Kategori</th>
+                                <th class="p-2.5">Harga Dasar</th>
+                                <th class="p-2.5 text-center">Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody id="productTableBody" class="divide-y">
+                            <tr><td colspan="4" class="p-4 text-center text-gray-400">Memuat data...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <section id="boSectionVisits" class="space-y-6 hidden">
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                <div class="bg-white p-5 rounded-xl shadow-sm space-y-3">
+                    <h3 class="font-bold text-gray-800 text-sm border-b pb-2">Tambah Jenis Visit Baru</h3>
+                    <div>
+                        <label for="newVisitName" class="block text-xs font-medium text-gray-600 mb-1">Nama Visit / Channel</label>
+                        <input type="text" id="newVisitName" placeholder="Contoh: CATERING / VIP" class="w-full border rounded-lg px-3 py-2 text-sm">
+                    </div>
+                    <div>
+                        <label for="newVisitFee" class="block text-xs font-medium text-gray-600 mb-1">Potongan Komisi Default (%)</label>
+                        <input type="number" step="0.1" min="0" max="100" id="newVisitFee" value="0" class="w-full border rounded-lg px-3 py-2 text-sm">
+                    </div>
+                    <label class="flex items-center gap-2 text-xs text-gray-700 pt-1">
+                        <input type="checkbox" id="newVisitIsDelivery" class="rounded">
+                        Kanal Delivery (Otomatis sembunyikan QRIS toko)
+                    </label>
+                    <button onclick="addVisit()" class="w-full py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold rounded-lg text-sm">Simpan Visit</button>
+                </div>
+
+                <div class="lg:col-span-2 bg-white p-5 rounded-xl shadow-sm">
+                    <h3 class="font-bold text-gray-800 text-sm border-b pb-2 mb-3">Pengaturan Jenis Visit & Potongan Default</h3>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left text-sm text-gray-600">
+                            <thead class="bg-gray-50 border-b text-gray-700 font-semibold">
+                                <tr>
+                                    <th class="p-2.5">Nama Visit</th>
+                                    <th class="p-2.5">Tipe</th>
+                                    <th class="p-2.5">Default Fee (%)</th>
+                                    <th class="p-2.5">Status</th>
+                                    <th class="p-2.5 text-center">Aksi</th>
+                                </tr>
+                            </thead>
+                            <tbody id="visitsTableBody" class="divide-y">
+                                <tr><td colspan="5" class="p-4 text-center text-gray-400">Memuat data visit...</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <div class="bg-white p-5 rounded-xl shadow-sm space-y-4">
+                <div class="flex flex-wrap justify-between items-center gap-3 border-b pb-3">
+                    <div>
+                        <h3 class="font-bold text-gray-800 text-sm">Atur Menu & Harga Khusus per Visit</h3>
+                        <p class="text-xs text-gray-500">Pilih visit di kanan untuk menyalakan/mematikan menu serta mengatur harga jual masing-masing visit.</p>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <label for="boMatrixVisitSelect" class="text-xs font-semibold text-gray-700">Pilih Visit:</label>
+                        <select id="boMatrixVisitSelect" onchange="loadVisitProductsMatrix()" class="border rounded-lg px-3 py-1.5 text-sm font-semibold bg-indigo-50 text-indigo-800">
+                        </select>
+                    </div>
+                </div>
+
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left text-sm text-gray-600">
+                        <thead class="bg-gray-50 border-b text-gray-700 font-semibold">
+                            <tr>
+                                <th class="p-2.5">Nama Menu</th>
+                                <th class="p-2.5">Harga Dasar</th>
+                                <th class="p-2.5">Harga di Visit Ini (Rp)</th>
+                                <th class="p-2.5 text-center">Tampil di Visit Ini</th>
+                                <th class="p-2.5 text-center">Simpan</th>
+                            </tr>
+                        </thead>
+                        <tbody id="visitProductsMatrixBody" class="divide-y">
+                            <tr><td colspan="5" class="p-4 text-center text-gray-400">Pilih visit terlebih dahulu...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <section id="boSectionPayments" class="grid grid-cols-1 md:grid-cols-3 gap-6 hidden">
+            <div class="bg-white p-5 rounded-xl shadow-sm space-y-3">
+                <h3 class="font-bold text-gray-800 text-sm border-b pb-2">Tambah Metode Pembayaran</h3>
+                <div>
+                    <label for="paymentMethodName" class="block text-xs font-medium text-gray-600 mb-1">Nama Metode</label>
+                    <input type="text" id="paymentMethodName" placeholder="Contoh: QRIS, Transfer BCA, Debit" class="w-full border rounded-lg px-3 py-2 text-sm">
+                </div>
+                <div>
+                    <label for="paymentMethodType" class="block text-xs font-medium text-gray-600 mb-1">Jenis</label>
+                    <select id="paymentMethodType" class="w-full border rounded-lg px-3 py-2 text-sm bg-white">
+                        <option value="Tunai">Tunai</option>
+                        <option value="Non-Tunai">Non-Tunai</option>
+                    </select>
+                </div>
+                <div>
+                    <label for="paymentMethodFee" class="block text-xs font-medium text-gray-600 mb-1">MDR / Potongan Default (%)</label>
+                    <input type="number" step="0.1" min="0" max="100" id="paymentMethodFee" value="0" class="w-full border rounded-lg px-3 py-2 text-sm">
+                </div>
+                <button onclick="addPaymentMethod()" class="w-full py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold rounded-lg text-sm">Simpan Metode</button>
+            </div>
+
+            <div class="md:col-span-2 bg-white p-5 rounded-xl shadow-sm">
+                <h3 class="font-bold text-gray-800 text-sm border-b pb-2 mb-3">Daftar Metode Pembayaran</h3>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left text-sm text-gray-600">
+                        <thead class="bg-gray-50 border-b text-gray-700 font-semibold">
+                            <tr>
+                                <th class="p-2.5">Nama</th>
+                                <th class="p-2.5">Jenis</th>
+                                <th class="p-2.5">MDR Default (%)</th>
+                                <th class="p-2.5">Status</th>
+                                <th class="p-2.5 text-center">Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody id="paymentMethodTableBody" class="divide-y">
+                            <tr><td colspan="5" class="p-4 text-center text-gray-400">Memuat metode pembayaran...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <section id="boSectionReports" class="space-y-5 hidden">
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+                <div class="bg-white p-4 rounded-xl shadow-sm">
+                    <p class="text-xs text-gray-500">Omset Kotor (Gross)</p>
+                    <p id="reportGrossSales" class="text-lg font-bold text-indigo-600 mt-1">Rp 0</p>
+                </div>
+                <div class="bg-white p-4 rounded-xl shadow-sm">
+                    <p class="text-xs text-gray-500">Total Potongan / MDR</p>
+                    <p id="reportTotalFees" class="text-lg font-bold text-amber-600 mt-1">Rp 0</p>
+                </div>
+                <div class="bg-white p-4 rounded-xl shadow-sm">
+                    <p class="text-xs text-gray-500">Dana Bersih Transaksi</p>
+                    <p id="reportNetPayout" class="text-lg font-bold text-emerald-600 mt-1">Rp 0</p>
+                </div>
+                <div class="bg-white p-4 rounded-xl shadow-sm">
+                    <p class="text-xs text-gray-500">Total Pengeluaran</p>
+                    <p id="reportTotalExpenses" class="text-lg font-bold text-rose-600 mt-1">Rp 0</p>
+                </div>
+                <div class="bg-white p-4 rounded-xl shadow-sm">
+                    <p class="text-xs text-gray-500">Bersih Akhir (Net - Biaya)</p>
+                    <p id="reportFinalNet" class="text-lg font-bold text-gray-900 mt-1">Rp 0</p>
+                </div>
+            </div>
+
+            <div class="bg-white p-5 rounded-xl shadow-sm">
+                <h3 class="font-bold text-gray-800 text-sm border-b pb-2 mb-3">Catat Pengeluaran Operasional</h3>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <input type="text" id="expenseNotes" placeholder="Keterangan (contoh: Beli Gas / Kemasan)" class="border rounded-lg px-3 py-2 text-sm">
+                    <input type="number" id="expenseAmount" placeholder="Nominal (Rp)" class="border rounded-lg px-3 py-2 text-sm">
+                    <button onclick="addExpense()" class="py-2 px-4 bg-rose-600 hover:bg-rose-700 text-white font-semibold rounded-lg text-sm">Simpan Pengeluaran</button>
+                </div>
+            </div>
+
+            <div class="bg-white p-5 rounded-xl shadow-sm">
+                <h3 class="font-bold text-gray-800 text-sm border-b pb-2 mb-3">Riwayat Transaksi Terakhir</h3>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left text-sm text-gray-600">
+                        <thead class="bg-gray-50 border-b text-gray-700 font-semibold">
+                            <tr>
+                                <th class="p-2.5">Visit</th>
+                                <th class="p-2.5">Pelanggan / Meja</th>
+                                <th class="p-2.5">Metode</th>
+                                <th class="p-2.5">Gross</th>
+                                <th class="p-2.5">Potongan</th>
+                                <th class="p-2.5">Bersih (Net)</th>
+                            </tr>
+                        </thead>
+                        <tbody id="reportOrdersTableBody" class="divide-y">
+                            <tr><td colspan="6" class="p-4 text-center text-gray-400">Memuat laporan...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <script>
+        const SUPABASE_URL = "https://uxhdxzontuwpjmvwtxbw.supabase.co";
+        const SUPABASE_ANON_KEY = "sb_publishable_mHjpSMAjDJ8vXIypqBqcYQ_KlWjvDTJ";
+
+        const { createClient } = supabase;
+        const _supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+        let cart = [];
+        let allVisits = [];
+        let selectedVisit = null;
+        let posMenuItems = [];
+        let allPaymentMethods = [];
+
+        window.onload = async function() {
+            await initPOS();
+            loadCategories();
+            loadProductsForBackoffice();
+        };
+
+        async function initPOS() {
+            await loadVisitsForPOS();
+            await loadAllPaymentMethods();
+            if (selectedVisit) {
+                await selectPOSVisit(selectedVisit.id);
+            }
+        }
+
+        function switchView(view) {
+            const cashier = document.getElementById("cashierView");
+            const backoffice = document.getElementById("backofficeView");
+            if (view === "cashier") {
+                cashier.classList.remove("hidden");
+                backoffice.classList.add("hidden");
+                initPOS();
+            } else {
+                cashier.classList.add("hidden");
+                backoffice.classList.remove("hidden");
+                loadBackofficeData();
+            }
+        }
+
+        function switchBoTab(tab) {
+            const tabs = ["catalog", "visits", "payments", "reports"];
+            tabs.forEach(function(t) {
+                const section = document.getElementById("boSection" + t.charAt(0).toUpperCase() + t.slice(1));
+                const btn = document.getElementById("boTab" + t.charAt(0).toUpperCase() + t.slice(1));
+                if (t === tab) {
+                    section.classList.remove("hidden");
+                    btn.className = "px-3.5 py-2 rounded-lg text-xs font-semibold bg-indigo-600 text-white";
+                } else {
+                    section.classList.add("hidden");
+                    btn.className = "px-3.5 py-2 rounded-lg text-xs font-semibold bg-gray-100 text-gray-700 hover:bg-gray-200";
+                }
+            });
+
+            if (tab === "catalog") {
+                loadCategories();
+                loadProductsForBackoffice();
+            } else if (tab === "visits") {
+                loadVisitsBackoffice();
+            } else if (tab === "payments") {
+                loadPaymentMethodsBackoffice();
+            } else if (tab === "reports") {
+                loadReportsData();
+            }
+        }
+
+        async function addCategory() {
+            const name = document.getElementById("categoryName").value.trim();
+            if (!name) return alert("Nama kategori kosong!");
+            const { error } = await _supabase.from("categories").insert([{ name: name }]);
+            if (error) alert(error.message);
+            else {
+                alert("Kategori tersimpan!");
+                document.getElementById("categoryName").value = "";
+                loadCategories();
+            }
+        }
+
+        async function loadCategories() {
+            const selectEl = document.getElementById("productCategory");
+            const { data } = await _supabase.from("categories").select("*").order("name");
+            if (!data) return;
+            selectEl.innerHTML = '<option value="">Pilih Kategori...</option>';
+            data.forEach(function(cat) {
+                selectEl.innerHTML += '<option value="' + cat.id + '">' + cat.name + '</option>';
+            });
+        }
+
+        async function addProduct() {
+            const category_id = document.getElementById("productCategory").value;
+            const name = document.getElementById("productName").value.trim();
+            const price = parseFloat(document.getElementById("productPrice").value);
+            if (!category_id || !name || isNaN(price)) return alert("Lengkapi data produk!");
+
+            const { data: insertedProd, error } = await _supabase
+                .from("products")
+                .insert([{ category_id: category_id, name: name, price: price, is_active: true }])
+                .select()
+                .single();
+
+            if (error) {
+                alert(error.message);
+                return;
+            }
+
+            const { data: visitsData } = await _supabase.from("visits").select("id");
+            if (visitsData && visitsData.length > 0 && insertedProd) {
+                const rows = visitsData.map(function(v) {
+                    return {
+                        visit_id: v.id,
+                        product_id: insertedProd.id,
+                        price: price,
+                        is_active: true
+                    };
+                });
+                await _supabase.from("visit_products").upsert(rows, { onConflict: "visit_id,product_id" });
+            }
+
+            alert("Produk tersimpan dan otomatis ditambahkan ke semua visit!");
+            document.getElementById("productName").value = "";
+            document.getElementById("productPrice").value = "";
+            loadProductsForBackoffice();
+        }
+
+        async function loadProductsForBackoffice() {
+            const tbody = document.getElementById("productTableBody");
+            const { data, error } = await _supabase
+                .from("products")
+                .select("id, name, price, categories(name)")
+                .order("created_at", { ascending: false });
+
+            if (error) {
+                tbody.innerHTML = '<tr><td colspan="4" class="p-4 text-center text-red-500">Gagal memuat: ' + error.message + '</td></tr>';
+                return;
+            }
+            if (!data || data.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="4" class="p-4 text-center text-gray-400">Belum ada produk.</td></tr>';
+                return;
+            }
+
+            tbody.innerHTML = "";
+            data.forEach(function(prod) {
+                const catName = prod.categories ? prod.categories.name : "-";
+                tbody.innerHTML +=
+                    '<tr class="hover:bg-gray-50">' +
+                        '<td class="p-2.5 font-medium text-gray-900">' + prod.name + '</td>' +
+                        '<td class="p-2.5"><span class="bg-indigo-50 text-indigo-700 text-xs px-2 py-0.5 rounded">' + catName + '</span></td>' +
+                        '<td class="p-2.5 font-semibold text-gray-800">Rp ' + Number(prod.price).toLocaleString("id-ID") + '</td>' +
+                        '<td class="p-2.5 text-center"><button onclick="deleteProduct(\'' + prod.id + '\')" class="text-red-500 hover:text-red-700 text-xs">Hapus</button></td>' +
+                    '</tr>';
+            });
+        }
+
+        async function deleteProduct(id) {
+            if (!confirm("Hapus produk ini dari semua visit?")) return;
+            await _supabase.from("products").delete().eq("id", id);
+            loadProductsForBackoffice();
+        }
+
+        async function addVisit() {
+            const name = document.getElementById("newVisitName").value.trim().toUpperCase();
+            const default_fee_percent = parseFloat(document.getElementById("newVisitFee").value || "0");
+            const is_delivery = document.getElementById("newVisitIsDelivery").checked;
+            if (!name) return alert("Nama visit kosong!");
+
+            const { data: newVisit, error } = await _supabase
+                .from("visits")
+                .insert([{
+                    name: name,
+                    default_fee_percent: default_fee_percent,
+                    is_delivery: is_delivery,
+                    is_active: true,
+                    sort_order: allVisits.length + 1
+                }])
+                .select()
+                .single();
+
+            if (error) {
+                alert("Gagal menambah visit: " + error.message);
+                return;
+            }
+
+            const { data: prods } = await _supabase.from("products").select("id, price, is_active");
+            if (prods && prods.length > 0 && newVisit) {
+                const rows = prods.map(function(p) {
+                    return {
+                        visit_id: newVisit.id,
+                        product_id: p.id,
+                        price: p.price,
+                        is_active: p.is_active
+                    };
+                });
+                await _supabase.from("visit_products").upsert(rows, { onConflict: "visit_id,product_id" });
+            }
+
+            alert("Visit baru berhasil ditambahkan!");
+            document.getElementById("newVisitName").value = "";
+            document.getElementById("newVisitFee").value = "0";
+            document.getElementById("newVisitIsDelivery").checked = false;
+            loadVisitsBackoffice();
+        }
+
+        async function loadVisitsBackoffice() {
+            const tbody = document.getElementById("visitsTableBody");
+            const selectEl = document.getElementById("boMatrixVisitSelect");
+            const { data, error } = await _supabase
+                .from("visits")
+                .select("*")
+                .order("sort_order", { ascending: true });
+
+            if (error) {
+                tbody.innerHTML = '<tr><td colspan="5" class="p-4 text-center text-red-500">Gagal memuat visit: ' + error.message + '</td></tr>';
+                return;
+            }
+
+            allVisits = data || [];
+            tbody.innerHTML = "";
+            const prevSelected = selectEl.value;
+            selectEl.innerHTML = "";
+
+            allVisits.forEach(function(v) {
+                selectEl.innerHTML += '<option value="' + v.id + '">' + v.name + '</option>';
+                const typeBadge = v.is_delivery
+                    ? '<span class="bg-amber-100 text-amber-800 px-2 py-0.5 rounded">Delivery</span>'
+                    : '<span class="bg-blue-50 text-blue-700 px-2 py-0.5 rounded">Non-Delivery</span>';
+                const statusBadge = v.is_active
+                    ? '<span class="px-2 py-0.5 rounded text-xs font-medium bg-emerald-50 text-emerald-700">Aktif</span>'
+                    : '<span class="px-2 py-0.5 rounded text-xs font-medium bg-gray-100 text-gray-500">Nonaktif</span>';
+
+                tbody.innerHTML +=
+                    '<tr class="hover:bg-gray-50">' +
+                        '<td class="p-2.5 font-semibold text-gray-900">' + v.name + '</td>' +
+                        '<td class="p-2.5 text-xs">' + typeBadge + '</td>' +
+                        '<td class="p-2.5">' +
+                            '<div class="flex items-center gap-1">' +
+                                '<input type="number" step="0.1" id="visitFeeInput_' + v.id + '" value="' + v.default_fee_percent + '" class="border rounded px-2 py-1 text-xs w-20 text-right">' +
+                                '<button onclick="updateVisitFee(\'' + v.id + '\')" class="px-2 py-1 bg-gray-100 hover:bg-gray-200 rounded text-xs font-medium">Set</button>' +
+                            '</div>' +
+                        '</td>' +
+                        '<td class="p-2.5">' + statusBadge + '</td>' +
+                        '<td class="p-2.5 text-center">' +
+                            '<button onclick="toggleVisitActive(\'' + v.id + '\', ' + (!v.is_active) + ')" class="text-indigo-600 hover:text-indigo-800 text-xs font-medium">' +
+                                (v.is_active ? "Nonaktifkan" : "Aktifkan") +
+                            '</button>' +
+                        '</td>' +
+                    '</tr>';
+            });
+
+            if (prevSelected && allVisits.some(function(v) { return v.id === prevSelected; })) {
+                selectEl.value = prevSelected;
+            }
+            loadVisitProductsMatrix();
+        }
+
+        async function updateVisitFee(visitId) {
+            const fee = parseFloat(document.getElementById("visitFeeInput_" + visitId).value || "0");
+            const { error } = await _supabase
+                .from("visits")
+                .update({ default_fee_percent: fee })
+                .eq("id", visitId);
+            if (error) alert(error.message);
+            else alert("Potongan default visit diperbarui!");
+        }
+
+        async function toggleVisitActive(visitId, nextState) {
+            const { error } = await _supabase
+                .from("visits")
+                .update({ is_active: nextState })
+                .eq("id", visitId);
+            if (error) alert(error.message);
+            else loadVisitsBackoffice();
+        }
+
+        async function loadVisitProductsMatrix() {
+            const visitId = document.getElementById("boMatrixVisitSelect").value;
+            const tbody = document.getElementById("visitProductsMatrixBody");
+            if (!visitId) return;
+
+            tbody.innerHTML = '<tr><td colspan="5" class="p-4 text-center text-gray-400">Memuat daftar menu visit...</td></tr>';
+
+            const { data: products } = await _supabase.from("products").select("id, name, price").order("name");
+            const { data: vpData } = await _supabase.from("visit_products").select("*").eq("visit_id", visitId);
+
+            if (!products || products.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="5" class="p-4 text-center text-gray-400">Belum ada produk master.</td></tr>';
+                return;
+            }
+
+            const vpMap = {};
+            (vpData || []).forEach(function(row) { vpMap[row.product_id] = row; });
+
+            tbody.innerHTML = "";
+            products.forEach(function(p) {
+                const existing = vpMap[p.id];
+                const currentPrice = existing ? existing.price : p.price;
+                const isActive = existing ? existing.is_active : true;
+
+                tbody.innerHTML +=
+                    '<tr class="hover:bg-gray-50">' +
+                        '<td class="p-2.5 font-medium text-gray-900">' + p.name + '</td>' +
+                        '<td class="p-2.5 text-xs text-gray-500">Rp ' + Number(p.price).toLocaleString("id-ID") + '</td>' +
+                        '<td class="p-2.5">' +
+                            '<input type="number" id="vpPrice_' + p.id + '" value="' + currentPrice + '" class="border rounded px-2.5 py-1 text-sm w-32 bg-white">' +
+                        '</td>' +
+                        '<td class="p-2.5 text-center">' +
+                            '<input type="checkbox" id="vpActive_' + p.id + '" ' + (isActive ? "checked" : "") + ' class="w-4 h-4 accent-indigo-600">' +
+                        '</td>' +
+                        '<td class="p-2.5 text-center">' +
+                            '<button onclick="saveVisitProductRow(\'' + visitId + '\', \'' + p.id + '\')" class="px-3 py-1 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded">Simpan</button>' +
+                        '</td>' +
+                    '</tr>';
+            });
+        }
+
+        async function saveVisitProductRow(visitId, productId) {
+            const price = parseFloat(document.getElementById("vpPrice_" + productId).value || "0");
+            const is_active = document.getElementById("vpActive_" + productId).checked;
+
+            const { error } = await _supabase
+                .from("visit_products")
+                .upsert([{
+                    visit_id: visitId,
+                    product_id: productId,
+                    price: price,
+                    is_active: is_active,
+                    updated_at: new Date().toISOString()
+                }], { onConflict: "visit_id,product_id" });
+
+            if (error) alert("Gagal menyimpan pengaturan menu: " + error.message);
+            else alert("Harga & status menu untuk visit ini tersimpan!");
+        }
+
+        async function addPaymentMethod() {
+            const name = document.getElementById("paymentMethodName").value.trim();
+            const type = document.getElementById("paymentMethodType").value;
+            const default_fee_percent = parseFloat(document.getElementById("paymentMethodFee").value || "0");
+            if (!name) return alert("Nama metode pembayaran kosong!");
+
+            const { error } = await _supabase.from("payment_methods").insert([{
+                name: name,
+                type: type,
+                default_fee_percent: default_fee_percent,
+                is_active: true
+            }]);
+
+            if (error) {
+                alert("Gagal menyimpan metode pembayaran: " + error.message);
+            } else {
+                alert("Metode pembayaran tersimpan!");
+                document.getElementById("paymentMethodName").value = "";
+                document.getElementById("paymentMethodFee").value = "0";
+                loadPaymentMethodsBackoffice();
+            }
+        }
+
+        async function loadPaymentMethodsBackoffice() {
+            const tbody = document.getElementById("paymentMethodTableBody");
+            tbody.innerHTML = '<tr><td colspan="5" class="p-4 text-center text-gray-400">Memuat metode pembayaran...</td></tr>';
+
+            const { data, error } = await _supabase
+                .from("payment_methods")
+                .select("*")
+                .order("created_at", { ascending: true });
+
+            if (error) {
+                tbody.innerHTML = '<tr><td colspan="5" class="p-4 text-center text-red-500">Gagal memuat metode pembayaran: ' + error.message + '</td></tr>';
+                return;
+            }
+            if (!data || data.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="5" class="p-4 text-center text-gray-400">Belum ada metode pembayaran.</td></tr>';
+                return;
+            }
+
+            tbody.innerHTML = "";
+            data.forEach(function(pm) {
+                const statusBadge = pm.is_active
+                    ? '<span class="px-2 py-0.5 rounded text-xs font-medium bg-emerald-50 text-emerald-700">Aktif</span>'
+                    : '<span class="px-2 py-0.5 rounded text-xs font-medium bg-gray-100 text-gray-500">Nonaktif</span>';
+
+                tbody.innerHTML +=
+                    '<tr class="hover:bg-gray-50">' +
+                        '<td class="p-2.5 font-medium text-gray-900">' + pm.name + '</td>' +
+                        '<td class="p-2.5 text-xs">' + pm.type + '</td>' +
+                        '<td class="p-2.5">' +
+                            '<div class="flex items-center gap-1">' +
+                                '<input type="number" step="0.1" id="pmFeeInput_' + pm.id + '" value="' + (pm.default_fee_percent || 0) + '" class="border rounded px-2 py-1 text-xs w-20 text-right">' +
+                                '<button onclick="updatePaymentMethodFee(\'' + pm.id + '\')" class="px-2 py-1 bg-gray-100 hover:bg-gray-200 rounded text-xs font-medium">Set</button>' +
+                            '</div>' +
+                        '</td>' +
+                        '<td class="p-2.5">' + statusBadge + '</td>' +
+                        '<td class="p-2.5 text-center space-x-2">' +
+                            '<button onclick="togglePaymentMethod(\'' + pm.id + '\', ' + (!pm.is_active) + ')" class="text-indigo-600 hover:text-indigo-800 text-xs font-medium">' +
+                                (pm.is_active ? "Nonaktifkan" : "Aktifkan") +
+                            '</button>' +
+                            '<button onclick="deletePaymentMethod(\'' + pm.id + '\')" class="text-red-500 hover:text-red-700 text-xs">Hapus</button>' +
+                        '</td>' +
+                    '</tr>';
+            });
+        }
+
+        async function updatePaymentMethodFee(id) {
+            const fee = parseFloat(document.getElementById("pmFeeInput_" + id).value || "0");
+            const { error } = await _supabase
+                .from("payment_methods")
+                .update({ default_fee_percent: fee })
+                .eq("id", id);
+            if (error) alert(error.message);
+            else alert("MDR / Potongan default metode pembayaran diperbarui!");
+        }
+
+        async function togglePaymentMethod(id, nextState) {
+            const { error } = await _supabase
+                .from("payment_methods")
+                .update({ is_active: nextState })
+                .eq("id", id);
+
+            if (error) alert("Gagal mengubah status: " + error.message);
+            else loadPaymentMethodsBackoffice();
+        }
+
+        async function deletePaymentMethod(id) {
+            if (!confirm("Hapus metode pembayaran ini?")) return;
+            const { error } = await _supabase.from("payment_methods").delete().eq("id", id);
+            if (error) alert("Gagal menghapus: " + error.message);
+            else loadPaymentMethodsBackoffice();
+        }
+
+        async function addExpense() {
+            const notes = document.getElementById("expenseNotes").value.trim();
+            const amount = Number(document.getElementById("expenseAmount").value);
+            if (!notes || !amount || amount <= 0) return alert("Isi keterangan dan nominal pengeluaran dengan benar!");
+
+            const { error } = await _supabase.from("expenses").insert([{ notes: notes, amount: amount }]);
+            if (error) {
+                alert("Gagal menyimpan pengeluaran: " + error.message);
+            } else {
+                alert("Pengeluaran tersimpan!");
+                document.getElementById("expenseNotes").value = "";
+                document.getElementById("expenseAmount").value = "";
+                loadReportsData();
+            }
+        }
+
+        async function loadReportsData() {
+            const ordersBody = document.getElementById("reportOrdersTableBody");
+            ordersBody.innerHTML = '<tr><td colspan="6" class="p-4 text-center text-gray-400">Memuat laporan...</td></tr>';
+
+            const { data: orders, error: orderErr } = await _supabase
+                .from("orders")
+                .select("*")
+                .order("created_at", { ascending: false })
+                .limit(30);
+
+            const { data: expenses } = await _supabase.from("expenses").select("amount");
+
+            if (orderErr) {
+                ordersBody.innerHTML = '<tr><td colspan="6" class="p-4 text-center text-red-500">Gagal memuat pesanan: ' + orderErr.message + '</td></tr>';
+                return;
+            }
+
+            const validOrders = (orders || []).filter(function(o) { return o.status !== "cancelled"; });
+            const grossSales = validOrders.reduce(function(sum, o) { return sum + Number(o.gross_total || o.grand_total || 0); }, 0);
+            const totalFees = validOrders.reduce(function(sum, o) { return sum + Number(o.fee_amount || 0); }, 0);
+            const netPayout = validOrders.reduce(function(sum, o) { return sum + Number(o.net_amount || (Number(o.grand_total || 0) - Number(o.fee_amount || 0))); }, 0);
+            const totalExpenses = (expenses || []).reduce(function(sum, e) { return sum + Number(e.amount || 0); }, 0);
+            const finalNet = netPayout - totalExpenses;
+
+            document.getElementById("reportGrossSales").innerText = "Rp " + grossSales.toLocaleString("id-ID");
+            document.getElementById("reportTotalFees").innerText = "Rp " + totalFees.toLocaleString("id-ID");
+            document.getElementById("reportNetPayout").innerText = "Rp " + netPayout.toLocaleString("id-ID");
+            document.getElementById("reportTotalExpenses").innerText = "Rp " + totalExpenses.toLocaleString("id-ID");
+            document.getElementById("reportFinalNet").innerText = "Rp " + finalNet.toLocaleString("id-ID");
+
+            if (!orders || orders.length === 0) {
+                ordersBody.innerHTML = '<tr><td colspan="6" class="p-4 text-center text-gray-400">Belum ada transaksi tercatat.</td></tr>';
+                return;
+            }
+
+            ordersBody.innerHTML = "";
+            orders.forEach(function(ord) {
+                const gross = Number(ord.gross_total || ord.grand_total || 0);
+                const fee = Number(ord.fee_amount || 0);
+                const net = Number(ord.net_amount || (gross - fee));
+                ordersBody.innerHTML +=
+                    '<tr class="hover:bg-gray-50">' +
+                        '<td class="p-2.5 text-xs font-semibold text-indigo-700">' + (ord.visit_name || "-") + '</td>' +
+                        '<td class="p-2.5 font-medium text-gray-900">' + (ord.customer_name || "Umum") + '</td>' +
+                        '<td class="p-2.5 text-xs">' + (ord.payment_method || "-") + '</td>' +
+                        '<td class="p-2.5 font-medium">Rp ' + gross.toLocaleString("id-ID") + '</td>' +
+                        '<td class="p-2.5 text-xs text-amber-700">Rp ' + fee.toLocaleString("id-ID") + '</td>' +
+                        '<td class="p-2.5 font-semibold text-emerald-700">Rp ' + net.toLocaleString("id-ID") + '</td>' +
+                    '</tr>';
+            });
+        }
+
+        function loadBackofficeData() {
+            loadCategories();
+            loadProductsForBackoffice();
+            loadVisitsBackoffice();
+            loadPaymentMethodsBackoffice();
+            loadReportsData();
+        }
+
+        async function loadVisitsForPOS() {
+            const container = document.getElementById("posVisitButtons");
+            const { data, error } = await _supabase
+                .from("visits")
+                .select("*")
+                .eq("is_active", true)
+                .order("sort_order", { ascending: true });
+
+            if (error || !data || data.length === 0) {
+                container.innerHTML = '<span class="text-xs text-red-500">Belum ada visit aktif.</span>';
+                return;
+            }
+
+            allVisits = data;
+            if (!selectedVisit || !allVisits.some(function(v) { return v.id === selectedVisit.id; })) {
+                selectedVisit = allVisits[0];
+            }
+
+            renderPOSVisitButtons();
+        }
+
+        function renderPOSVisitButtons() {
+            const container = document.getElementById("posVisitButtons");
+            container.innerHTML = "";
+            allVisits.forEach(function(v) {
+                const isSelected = selectedVisit && selectedVisit.id === v.id;
+                const cls = isSelected
+                    ? "bg-indigo-600 text-white shadow-sm"
+                    : "bg-gray-100 text-gray-700 hover:bg-gray-200";
+                container.innerHTML += '<button onclick="selectPOSVisit(\'' + v.id + '\')" class="px-3 py-1.5 rounded-lg text-xs font-bold transition ' + cls + '">' + v.name + '</button>';
+            });
+        }
+
+        async function selectPOSVisit(visitId) {
+            if (cart.length > 0 && selectedVisit && selectedVisit.id !== visitId) {
+                const ok = confirm("Ganti jenis visit akan mengosongkan keranjang aktif agar harga sesuai visit baru. Lanjutkan?");
+                if (!ok) return;
+                cart = [];
+                renderCart();
+            }
+
+            selectedVisit = allVisits.find(function(v) { return v.id === visitId; }) || allVisits[0];
+            renderPOSVisitButtons();
+
+            if (selectedVisit) {
+                document.getElementById("activeVisitBadge").innerText = selectedVisit.name;
+            }
+
+            filterPaymentMethodsForVisit();
+            await loadProductsForSelectedVisit();
+        }
+
+        async function loadAllPaymentMethods() {
+            const { data, error } = await _supabase
+                .from("payment_methods")
+                .select("*")
+                .eq("is_active", true)
+                .order("created_at", { ascending: true });
+
+            allPaymentMethods = (!error && data && data.length > 0)
+                ? data
+                : [{ name: "Tunai", type: "Tunai", default_fee_percent: 0, is_active: true }];
+        }
+
+        function filterPaymentMethodsForVisit() {
+            const selectEl = document.getElementById("posPaymentMethod");
+            const isDeliveryVisit = selectedVisit ? Boolean(selectedVisit.is_delivery) : false;
+
+            const availableMethods = allPaymentMethods.filter(function(pm) {
+                if (isDeliveryVisit && pm.name.toUpperCase().indexOf("QRIS") !== -1) {
+                    return false;
+                }
+                return true;
+            });
+
+            selectEl.innerHTML = "";
+            availableMethods.forEach(function(pm) {
+                selectEl.innerHTML += '<option value="' + pm.name + '">' + pm.name + ' (' + pm.type + ')</option>';
+            });
+
+            if (selectedVisit && isDeliveryVisit) {
+                const matchVisitMethod = availableMethods.find(function(pm) {
+                    return pm.name.toUpperCase() === selectedVisit.name.toUpperCase();
+                });
+                if (matchVisitMethod) {
+                    selectEl.value = matchVisitMethod.name;
+                }
+            }
+
+            onPaymentMethodChange();
+        }
+
+        function onPaymentMethodChange() {
+            const selectedMethodName = document.getElementById("posPaymentMethod").value;
+            const pmObj = allPaymentMethods.find(function(pm) { return pm.name === selectedMethodName; });
+            const isCash = pmObj ? pmObj.type === "Tunai" : selectedMethodName === "Tunai";
+
+            const cashBox = document.getElementById("cashPaymentBox");
+            if (isCash) {
+                cashBox.classList.remove("hidden");
+            } else {
+                cashBox.classList.add("hidden");
+                document.getElementById("cashChangeText").innerText = "Rp 0";
+            }
+
+            let defaultFeePct = 0;
+            if (selectedVisit && Number(selectedVisit.default_fee_percent) > 0) {
+                defaultFeePct = Number(selectedVisit.default_fee_percent);
+            } else if (pmObj && Number(pmObj.default_fee_percent) > 0) {
+                defaultFeePct = Number(pmObj.default_fee_percent);
+            }
+
+            document.getElementById("posFeePercent").value = defaultFeePct;
+            recalculateTotalsAndFees();
+        }
+
+        function onFeePercentInput() {
+            const grandTotal = cart.reduce(function(sum, item) { return sum + (item.price * item.qty); }, 0);
+            const pct = parseFloat(document.getElementById("posFeePercent").value || "0");
+            const feeAmt = Math.round((grandTotal * pct) / 100);
+            document.getElementById("posFeeAmount").value = feeAmt;
+            updateNetAndChangeDisplay(grandTotal, feeAmt);
+        }
+
+        function onFeeAmountInput() {
+            const grandTotal = cart.reduce(function(sum, item) { return sum + (item.price * item.qty); }, 0);
+            const feeAmt = Math.max(0, Number(document.getElementById("posFeeAmount").value || "0"));
+            const pct = grandTotal > 0 ? Number(((feeAmt / grandTotal) * 100).toFixed(2)) : 0;
+            document.getElementById("posFeePercent").value = pct;
+            updateNetAndChangeDisplay(grandTotal, feeAmt);
+        }
+
+        function recalculateTotalsAndFees() {
+            const grandTotal = cart.reduce(function(sum, item) { return sum + (item.price * item.qty); }, 0);
+            const pct = parseFloat(document.getElementById("posFeePercent").value || "0");
+            const feeAmt = Math.round((grandTotal * pct) / 100);
+            document.getElementById("posFeeAmount").value = feeAmt;
+            updateNetAndChangeDisplay(grandTotal, feeAmt);
+        }
+
+        function updateNetAndChangeDisplay(grandTotal, feeAmt) {
+            const netEst = Math.max(0, grandTotal - feeAmt);
+            document.getElementById("posNetEstimate").innerText = "Rp " + netEst.toLocaleString("id-ID");
+            calculateChange();
+        }
+
+        function calculateChange() {
+            const grandTotal = cart.reduce(function(sum, item) { return sum + (item.price * item.qty); }, 0);
+            const received = Number(document.getElementById("cashReceived").value || 0);
+            const change = Math.max(0, received - grandTotal);
+            document.getElementById("cashChangeText").innerText = "Rp " + change.toLocaleString("id-ID");
+        }
+
+        async function loadProductsForSelectedVisit() {
+            const grid = document.getElementById("posProductGrid");
+            const countBadge = document.getElementById("posMenuCount");
+            grid.innerHTML = '<p class="text-gray-400 text-sm col-span-full text-center py-6">Memuat menu visit...</p>';
+
+            if (!selectedVisit) return;
+
+            const { data, error } = await _supabase
+                .from("visit_products")
+                .select("product_id, price, is_active, products(id, name, is_active)")
+                .eq("visit_id", selectedVisit.id)
+                .eq("is_active", true);
+
+            if (error) {
+                grid.innerHTML = '<p class="text-red-500 text-sm col-span-full text-center py-6">Gagal memuat produk: ' + error.message + '</p>';
+                return;
+            }
+
+            posMenuItems = (data || [])
+                .filter(function(row) { return row.products && row.products.is_active; })
+                .map(function(row) {
+                    return {
+                        id: row.products.id,
+                        name: row.products.name,
+                        price: Number(row.price)
+                    };
+                });
+
+            countBadge.innerText = posMenuItems.length + " menu";
+
+            if (posMenuItems.length === 0) {
+                grid.innerHTML = '<p class="text-gray-400 text-sm col-span-full text-center py-6">Tidak ada menu aktif untuk visit ' + selectedVisit.name + '. Atur di Backoffice > Visit & Harga Menu.</p>';
+                return;
+            }
+
+            grid.innerHTML = "";
+            posMenuItems.forEach(function(prod) {
+                grid.innerHTML +=
+                    '<div onclick="addToCart(\'' + prod.id + '\')" class="border rounded-xl p-3 bg-white hover:border-indigo-500 cursor-pointer shadow-sm transition flex flex-col justify-between">' +
+                        '<div>' +
+                            '<h4 class="font-semibold text-gray-800 text-sm line-clamp-2">' + prod.name + '</h4>' +
+                        '</div>' +
+                        '<p class="text-indigo-600 font-bold text-sm mt-2">Rp ' + prod.price.toLocaleString("id-ID") + '</p>' +
+                    '</div>';
+            });
+        }
+
+        function addToCart(id) {
+            const prod = posMenuItems.find(function(p) { return p.id === id; });
+            if (!prod) return;
+            const existing = cart.find(function(item) { return item.id === id; });
+            if (existing) {
+                existing.qty += 1;
+            } else {
+                cart.push({ id: prod.id, name: prod.name, price: prod.price, qty: 1 });
+            }
+            renderCart();
+        }
+
+        function renderCart() {
+            const listEl = document.getElementById("cartItemsList");
+            const totalEl = document.getElementById("cartGrandTotal");
+            if (cart.length === 0) {
+                listEl.innerHTML = '<p class="text-gray-400 text-center py-4">Keranjang masih kosong</p>';
+                totalEl.innerText = "Rp 0";
+                recalculateTotalsAndFees();
+                return;
+            }
+            listEl.innerHTML = "";
+            let grandTotal = 0;
+            cart.forEach(function(item, index) {
+                const subtotal = item.price * item.qty;
+                grandTotal += subtotal;
+                listEl.innerHTML +=
+                    '<div class="py-2 flex justify-between items-center">' +
+                        '<div>' +
+                            '<p class="font-medium text-gray-800">' + item.name + '</p>' +
+                            '<p class="text-xs text-gray-500">Rp ' + Number(item.price).toLocaleString("id-ID") + ' x ' + item.qty + '</p>' +
+                        '</div>' +
+                        '<div class="flex items-center gap-2">' +
+                            '<span class="font-semibold text-gray-800">Rp ' + Number(subtotal).toLocaleString("id-ID") + '</span>' +
+                            '<button onclick="removeFromCart(' + index + ')" class="text-red-500 text-xs font-bold px-1.5 py-0.5 bg-red-50 rounded">x</button>' +
+                        '</div>' +
+                    '</div>';
+            });
+            totalEl.innerText = "Rp " + Number(grandTotal).toLocaleString("id-ID");
+            recalculateTotalsAndFees();
+        }
+
+        function removeFromCart(index) {
+            cart.splice(index, 1);
+            renderCart();
+        }
+
+        async function processPayment() {
+            if (cart.length === 0) return alert("Keranjang masih kosong!");
+            const customerName = document.getElementById("customerName").value.trim() || "Umum";
+            const grandTotal = cart.reduce(function(sum, item) { return sum + (item.price * item.qty); }, 0);
+            const paymentMethod = document.getElementById("posPaymentMethod").value || "Tunai";
+            const pmObj = allPaymentMethods.find(function(pm) { return pm.name === paymentMethod; });
+            const isCash = pmObj ? pmObj.type === "Tunai" : paymentMethod === "Tunai";
+
+            const feePercent = parseFloat(document.getElementById("posFeePercent").value || "0");
+            const feeAmount = Math.max(0, Number(document.getElementById("posFeeAmount").value || "0"));
+            const netAmount = Math.max(0, grandTotal - feeAmount);
+
+            const rawReceived = Number(document.getElementById("cashReceived").value || 0);
+            const paidAmount = isCash ? (rawReceived > 0 ? rawReceived : grandTotal) : grandTotal;
+            if (isCash && paidAmount < grandTotal) {
+                return alert("Uang diterima kurang dari Total Tagihan!");
+            }
+            const changeAmount = isCash ? Math.max(0, paidAmount - grandTotal) : 0;
+
+            const { data: orderData, error: orderError } = await _supabase.from("orders").insert([{
+                visit_id: selectedVisit ? selectedVisit.id : null,
+                visit_name: selectedVisit ? selectedVisit.name : null,
+                customer_name: customerName,
+                subtotal: grandTotal,
+                gross_total: grandTotal,
+                grand_total: grandTotal,
+                fee_percent: feePercent,
+                fee_amount: feeAmount,
+                net_amount: netAmount,
+                payment_method: paymentMethod,
+                paid_amount: paidAmount,
+                change_amount: changeAmount,
+                status: "completed"
+            }]).select().single();
+
+            if (orderError) {
+                alert("Gagal memproses transaksi: " + orderError.message);
+                return;
+            }
+
+            const orderId = orderData.id;
+            const itemsToInsert = cart.map(function(item) {
+                return {
+                    order_id: orderId,
+                    product_name: item.name,
+                    price: item.price,
+                    qty: item.qty,
+                    subtotal: item.price * item.qty
+                };
+            });
+
+            const { error: itemError } = await _supabase.from("order_items").insert(itemsToInsert);
+            if (itemError) {
+                alert("Gagal menyimpan detail item: " + itemError.message);
+            } else {
+                alert("Transaksi Berhasil! Visit: " + (selectedVisit ? selectedVisit.name : "-") + " | Metode: " + paymentMethod + " | Bersih: Rp " + netAmount.toLocaleString("id-ID"));
+                cart = [];
+                document.getElementById("customerName").value = "";
+                document.getElementById("cashReceived").value = "";
+                renderCart();
+            }
+        }
+    </script>
+</body>
+</html>
