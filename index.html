@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>POS UMKM Merdeka</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Supabase Library -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body class="bg-gray-100 font-sans antialiased">
+
+    <!-- HEADER / NAVBAR -->
+    <header class="bg-indigo-600 text-white shadow-md">
+        <div class="max-w-7xl mx-auto px-4 py-3 flex justify-between items-center">
+            <h1 class="text-lg font-bold">🛒 POS UMKM MERDEKA</h1>
+            <div class="space-x-2">
+                <button onclick="switchView('cashier')" id="btnCashier" class="px-3 py-1.5 bg-indigo-700 rounded-lg text-sm font-medium">Kasir (POS)</button>
+                <button onclick="switchView('backoffice')" id="btnBackoffice" class="px-3 py-1.5 bg-indigo-500 rounded-lg text-sm font-medium">Backoffice</button>
+            </div>
+        </div>
+    </header>
+
+    <!-- ================= KONTEN KASIR (POS) ================= -->
+    <main id="cashierView" class="max-w-7xl mx-auto p-4 grid grid-cols-1 lg:grid-cols-3 gap-4 h-[calc(100vh-64px)]">
+        
+        <!-- Kiri: Katalog Produk (2 Kolom) -->
+        <div class="lg:col-span-2 flex flex-col gap-4 overflow-hidden">
+            <div class="bg-white p-4 rounded-xl shadow-sm">
+                <h2 class="font-bold text-gray-800 text-base mb-2">Katalog Menu</h2>
+                <!-- Grid Produk Kasir -->
+                <div id="posProductGrid" class="grid grid-cols-2 sm:grid-cols-3 gap-3 overflow-y-auto max-h-[70vh] p-1">
+                    <p class="text-gray-400 text-sm">Memuat produk...</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Kanan: Keranjang / Billing Panel -->
+        <div class="bg-white rounded-xl shadow-sm p-4 flex flex-col justify-between">
+            <div>
+                <div class="flex justify-between items-center pb-3 border-b">
+                    <h3 class="font-bold text-gray-800 text-base">Pesanan Aktif</h3>
+                    <input type="text" id="customerName" placeholder="Nama / Meja" class="border rounded px-2 py-1 text-xs w-28">
+                </div>
+
+                <!-- Item Keranjang -->
+                <div id="cartItemsList" class="divide-y max-h-56 overflow-y-auto my-3 text-sm">
+                    <p class="text-gray-400 text-center py-4">Keranjang masih kosong</p>
+                </div>
+            </div>
+
+            <!-- Rincian Total & Tombol Bayar -->
+            <div class="border-t pt-3 space-y-2">
+                <div class="flex justify-between text-sm font-bold text-gray-900">
+                    <span>Grand Total</span>
+                    <span id="cartGrandTotal" class="text-indigo-600">Rp 0</span>
+                </div>
+                <button onclick="processPayment()" class="w-full py-3 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded-lg text-sm shadow-sm">Proses Pembayaran (Tunai)</button>
+            </div>
+        </div>
+    </main>
+
+    <!-- ================= KONTEN BACKOFFICE ================= -->
+    <main id="backofficeView" class="max-w-7xl mx-auto p-4 space-y-6 hidden">
+        <div class="bg-white p-4 rounded-xl shadow-sm flex justify-between items-center">
+            <div>
+                <h2 class="font-bold text-gray-800 text-lg">Manajemen Produk & Kategori</h2>
+                <p id="connectionStatus" class="text-xs text-emerald-600 font-medium">✅ Terhubung ke Supabase</p>
+            </div>
+            <button onclick="loadBackofficeData()" class="px-3 py-1.5 bg-gray-100 hover:bg-gray-200 text-gray-700 text-xs font-semibold rounded-lg">Muat Ulang</button>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+            <!-- Form Input -->
+            <div class="space-y-6">
+                <div class="bg-white p-5 rounded-xl shadow-sm space-y-3">
+                    <h3 class="font-bold text-gray-800 text-sm border-b pb-2">1. Tambah Kategori Baru</h3>
+                    <input type="text" id="categoryName" placeholder="Contoh: Makanan" class="w-full border rounded-lg px-3 py-2 text-sm">
+                    <button onclick="addCategory()" class="w-full py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold rounded-lg text-sm">Simpan Kategori</button>
+                </div>
+
+                <div class="bg-white p-5 rounded-xl shadow-sm space-y-3">
+                    <h3 class="font-bold text-gray-800 text-sm border-b pb-2">2. Tambah Menu Produk</h3>
+                    <select id="productCategory" class="w-full border rounded-lg px-3 py-2 text-sm bg-white">
+                        <option value="">Pilih Kategori...</option>
+                    </select>
+                    <input type="text" id="productName" placeholder="Nama Produk" class="w-full border rounded-lg px-3 py-2 text-sm">
+                    <input type="number" id="productPrice" placeholder="Harga (Rp)" class="w-full border rounded-lg px-3 py-2 text-sm">
+                    <button onclick="addProduct()" class="w-full py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded-lg text-sm">Simpan Produk</button>
+                </div>
+            </div>
+
+            <!-- Tabel Produk -->
+            <div class="md:col-span-2 bg-white p-5 rounded-xl shadow-sm">
+                <h3 class="font-bold text-gray-800 text-sm border-b pb-2 mb-3">Daftar Menu Tersimpan</h3>
+                <table class="w-full text-left text-sm text-gray-600">
+                    <thead class="bg-gray-50 border-b text-gray-700 font-semibold">
+                        <tr>
+                            <th class="p-2.5">Nama Produk</th>
+                            <th class="p-2.5">Kategori</th>
+                            <th class="p-2.5">Harga</th>
+                            <th class="p-2.5 text-center">Aksi</th>
+                        </tr>
+                    </thead>
+                    <tbody id="productTableBody" class="divide-y">
+                        <tr><td colspan="4" class="p-4 text-center text-gray-400">Memuat data...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </main>
+
+    <!-- SCRIPT APLIKASI -->
+    <script>
+        // 🔑 KUNCI SUPABASE ANDA
+        const SUPABASE_URL = 'https://uxhdxzontuwpjmvvtxbw.supabase.co';
+        const SUPABASE_ANON_KEY = 'sb_publishable_mHjpSMAjDJ8vXIypqBqcYQ_KlWjvDTJ'; // Ganti dengan Publishable key lengkap Anda
+
+        const { createClient } = supabase;
+        const _supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+        let cart = [];
+        let productsList = [];
+
+        window.onload = function() {
+            loadCategories();
+            loadProductsForBackoffice();
+            loadProductsForPOS();
+        };
+
+        function switchView(view) {
+            const cashier = document.getElementById('cashierView');
+            const backoffice = document.getElementById('backofficeView');
+            if (view === 'cashier') {
+                cashier.classList.remove('hidden');
+                backoffice.classList.add('hidden');
+                loadProductsForPOS();
+            } else {
+                cashier.classList.add('hidden');
+                backoffice.classList.remove('hidden');
+                loadBackofficeData();
+            }
+        }
+
+        // --- BACKOFFICE FUNCTIONS ---
+        async function addCategory() {
+            const name = document.getElementById('categoryName').value.trim();
+            if (!name) return alert('Nama kategori kosong!');
+            const { error } = await _supabase.from('categories').insert([{ name }]);
+            if (error) alert(error.message);
+            else { alert('Kategori tersimpan!'); document.getElementById('categoryName').value = ''; loadCategories(); }
+        }
+
+        async function loadCategories() {
+            const selectEl = document.getElementById('productCategory');
+            const { data } = await _supabase.from('categories').select('*').order('name');
+            if (!data) return;
+            selectEl.innerHTML = '<option value="">Pilih Kategori...</option>';
+            data.forEach(cat => selectEl.innerHTML += `<option value="${cat.id}">${cat.name}</option>`);
+        }
+
+        async function addProduct() {
+            const category_id = document.getElementById('productCategory').value;
+            const name = document.getElementById('productName').value.trim();
+            const price = document.getElementById('productPrice').value;
+            if (!category_id || !name || !price) return alert('Lengkapi data produk!');
+            const { error } = await _supabase.from('products').insert([{ category_id, name, price: parseFloat(price) }]);
+            if (error) alert(error.message);
+            else { alert('Produk tersimpan!'); document.getElementById('productName').value = ''; document.getElementById('productPrice').value = ''; loadBackofficeData(); }
+        }
+
+        async function loadBackofficeData() {
+            loadCategories();
+            const tbody = document.getElementById('productTableBody');
+            const { data } = await _supabase.from('products').select('id, name, price, categories(name)').order('created_at', { ascending: false });
+            if (!data || data.length === 0) { tbody.innerHTML = `<tr><td colspan="4" class="p-4 text-center text-gray-400">Belum ada produk.</td></tr>`; return; }
+            tbody.innerHTML = '';
+            data.forEach(prod => {
+                tbody.innerHTML += `
+                    <tr class="hover:bg-gray-50">
+                        <td class="p-2.5 font-medium text-gray-900">${prod.name}</td>
+                        <td class="p-2.5"><span class="bg-indigo-50 text-indigo-700 text-xs px-2 py-0.5 rounded">${prod.categories ? prod.categories.name : '-'}</span></td>
+                        <td class="p-2.5 font-semibold text-gray-800">Rp ${Number(prod.price).toLocaleString('id-ID')}</td>
+                        <td class="p-2.5 text-center"><button onclick="deleteProduct('${prod.id}')" class="text-red-500 hover:text-red-700 text-xs">Hapus</button></td>
+                    </tr>
+                `;
+            });
+        }
+
+        async function deleteProduct(id) {
+            if (!confirm('Hapus produk ini?')) return;
+            await _supabase.from('products').delete().eq('id', id);
+            loadBackofficeData();
+        }
+
+        // --- POS / CASHIER FUNCTIONS ---
+        async function loadProductsForPOS() {
+            const grid = document.getElementById('posProductGrid');
+            const { data } = await _supabase.from('products').select('*').eq('is_active', true);
+            productsList = data || [];
+            if (productsList.length === 0) { grid.innerHTML = `<p class="text-gray-400 text-sm col-span-full text-center py-6">Belum ada menu produk. Tambahkan lewat Backoffice!</p>`; return; }
+            grid.innerHTML = '';
+            productsList.forEach(prod => {
+                grid.innerHTML += `
+                    <div onclick="addToCart('${prod.id}')" class="border rounded-xl p-3 bg-white hover:border-indigo-500 cursor-pointer shadow-sm transition flex flex-col justify-between">
+                        <div>
+                            <h4 class="font-semibold text-gray-800 text-sm line-clamp-2">${prod.name}</h4>
+                        </div>
+                        <p class="text-indigo-600 font-bold text-sm mt-2">Rp ${Number(prod.price).toLocaleString('id-ID')}</p>
+                    </div>
+                `;
+            });
+        }
+
+        function addToCart(id) {
+            const prod = productsList.find(p => p.id === id);
+            if (!prod) return;
+            const existing = cart.find(item => item.id === id);
+            if (existing) {
+                existing.qty += 1;
+            } else {
+                cart.push({ id: prod.id, name: prod.name, price: prod.price, qty: 1 });
+            }
+            renderCart();
+        }
+
+        function renderCart() {
+            const listEl = document.getElementById('cartItemsList');
+            const totalEl = document.getElementById('cartGrandTotal');
+            if (cart.length === 0) {
+                listEl.innerHTML = `<p class="text-gray-400 text-center py-4">Keranjang masih kosong</p>`;
+                totalEl.innerText = `Rp 0`;
+                return;
+            }
+            listEl.innerHTML = '';
+            let grandTotal = 0;
+            cart.forEach((item, index) => {
+                const subtotal = item.price * item.qty;
+                grandTotal += subtotal;
+                listEl.innerHTML += `
+                    <div class="py-2 flex justify-between items-center">
+                        <div>
+                            <p class="font-medium text-gray-800">${item.name}</p>
+                            <p class="text-xs text-gray-500">Rp ${Number(item.price).toLocaleString('id-ID')} x ${item.qty}</p>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <span class="font-semibold text-gray-800">Rp ${Number(subtotal).toLocaleString('id-ID')}</span>
+                            <button onclick="removeFromCart(${index})" class="text-red-500 text-xs font-bold px-1.5 py-0.5 bg-red-50 rounded">×</button>
+                        </div>
+                    </div>
+                `;
+            });
+            totalEl.innerText = `Rp ${Number(grandTotal).toLocaleString('id-ID')}`;
+        }
+
+        function removeFromCart(index) {
+            cart.splice(index, 1);
+            renderCart();
+        }
+
+        async function processPayment() {
+            if (cart.length === 0) return alert('Keranjang masih kosong!');
+            const customerName = document.getElementById('customerName').value.trim() || 'Umum';
+            const grandTotal = cart.reduce((sum, item) => sum + (item.price * item.qty), 0);
+
+            // Simpan ke tabel orders
+            const { data: orderData, error: orderError } = await _supabase.from('orders').insert([{
+                customer_name: customerName,
+                subtotal: grandTotal,
+                grand_total: grandTotal,
+                payment_method: 'Cash',
+                paid_amount: grandTotal,
+                change_amount: 0,
+                status: 'completed'
+            }]).select().single();
+
+            if (orderError) {
+                alert('Gagal memproses transaksi: ' + orderError.message);
+                return;
+            }
+
+            // Simpan item pesanan ke order_items
+            const orderId = orderData.id;
+            const itemsToInsert = cart.map(item => ({
+                order_id: orderId,
+                product_name: item.name,
+                price: item.price,
+                qty: item.qty,
+                subtotal: item.price * item.qty
+            }));
+
+            const { error: itemError } = await _supabase.from('order_items').insert(itemsToInsert);
+            if (itemError) {
+                alert('Gagal menyimpan detail item: ' + itemError.message);
+            } else {
+                alert('Transaksi Berhasil!');
+                cart = [];
+                document.getElementById('customerName').value = '';
+                renderCart();
+            }
+        }
+    </script>
+</body>
+</html>
